@@ -1,0 +1,12 @@
+{
+  "hash": "377c1742559ce688f6311e36a07ee724",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "# Flujo general de una simulación {#sec-flujo}\n\n\nLa Figura [-@fig-flujo] resume las etapas de una simulación de interacción vehículo–puente y la Tabla [-@tbl-flujo] indica los comandos de cada una. Las etapas 1 a 6 definen el modelo y no producen resultados; los resultados aparecen al ejecutar `analyze` en la etapa 8.\n\n![Etapas de la simulación y del procesamiento de señales.](fig/flujo.svg){#fig-flujo width=95% .figpaper}\n\n| Etapa | Propósito | Comandos principales | Sección |\n|-----|------------------------------|---------------------------------------------------------|--------|\n| 1 | Iniciar el modelo y definir la geometría | `wipe`, `model`, `node`, `mass`, `fix`, `equalDOF`, `rigidLink` | [-@sec-modelo] |\n| 2 | Definir materiales | `uniaxialMaterial`, `nDMaterial` | [-@sec-mat] |\n| 3 | Definir secciones | `section`, `patch`, `layer`, `fiber` | [-@sec-sec] |\n| 4 | Definir elementos | `geomTransf`, `beamIntegration`, `element` | [-@sec-ele] |\n| 5 | Asignar amortiguamiento | `eigen`, `rayleigh`, `modalDamping` | [-@sec-amort] |\n| 6 | Aplicar cargas y movimientos | `timeSeries`, `pattern`, `load`, `eleLoad`, `sp` | [-@sec-carga] |\n| 7 | Definir el vehículo y acoplarlo | `mass`, `zeroLength`, `sp`, `remove` | [-@sec-veh] |\n| 8 | Configurar y ejecutar el análisis | `constraints`, `numberer`, `system`, `test`, `algorithm`, `integrator`, `analysis`, `analyze` | [-@sec-ana] |\n| 9 | Extraer las respuestas | `nodeDisp`, `nodeAccel`, `eleForce`, `recorder` | [-@sec-out] |\n| 10 | Procesar las señales | `scipy.signal`, `scipy.fft`, `pywt`, `PyEMD`, `vmdpy` | [-@sec-sig] |\n\n: Etapas y comandos principales {#tbl-flujo}\n\n::: {.content-visible when-format=\"html\"}\n## Elección del elemento\n\n```{mermaid}\n%%| fig-cap: \"Preguntas para elegir el elemento de cada parte del modelo\"\nflowchart TD\n  A[¿Qué parte se modela?] --> B[Viga o pila]\n  A --> C[Losa]\n  A --> D[Cable o barra]\n  A --> E[Apoyo, suspensión o llanta]\n  B --> F[¿Permanece elástica?]\n  F -->|Sí| G[elasticBeamColumn]\n  F -->|No| H[forceBeamColumn con sección de fibras]\n  C --> I[ShellMITC4]\n  D --> J[¿Pesa y cuelga?]\n  J -->|Sí| K[CatenaryCable]\n  J -->|No| L[Truss]\n  E --> M[zeroLength]\n```\n:::\n\n",
+    "supporting": [
+      "02-flujo_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

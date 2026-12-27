@@ -1,0 +1,97 @@
+project:
+  type: book
+  output-dir: ../_site/ml
+  resources:
+    - plotly.min.js
+    - descargas/*
+
+lang: es
+
+book:
+  title: "Aprendizaje automático en Python"
+  subtitle: "Del manejo de datos a las redes neuronales, con aplicaciones en ingeniería"
+  author: "Amilcar Diaz Garcia"
+  search: true
+  reader-mode: true
+  page-navigation: true
+  back-to-top-navigation: true
+  sidebar:
+    style: docked
+    tools:
+      - icon: house
+        text: Todos los libros
+        href: ../index.html
+      - icon: file-pdf
+        text: Versión en PDF
+        href: descargas/Libro_machine_learning_Python.pdf
+  chapters:
+    - index.qmd
+    - 01-intro.qmd
+    - 02-flujo.qmd
+    - 03-pd.qmd
+    - 04-eda.qmd
+    - 05-prep.qmd
+    - 06-feat.qmd
+    - 07-reg.qmd
+    - 08-cla.qmd
+    - 09-ens.qmd
+    - 10-uns.qmd
+    - 11-met.qmd
+    - 12-tun.qmd
+    - 13-int.qmd
+    - 14-nn.qmd
+    - 15-ts.qmd
+    - 16-dep.qmd
+    - 17-casos.qmd
+    - 18-err.qmd
+    - referencias.qmd
+    - 99-indice.qmd
+  appendices:
+    - 19-sk.qmd
+    - 20-pt.qmd
+
+bibliography: references.bib
+link-citations: true
+
+execute:
+  freeze: auto        # stored results are reused until a chapter changes
+  warning: false
+
+crossref:
+  chapters: true
+  lst-title: Listado
+  lst-prefix: Listado
+
+format:
+  live-html:
+    theme:
+      light: cosmo
+      dark: darkly
+    css: book.css
+    include-after-body: book.html
+    toc: true
+    toc-depth: 3
+    number-depth: 2
+    code-copy: true
+    code-overflow: scroll
+    fig-align: center
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    link-external-newwindow: true
+    lightbox: true
+    # Comments at the end of each page (see README):
+    # comments:
+    #   giscus:
+    #     repo: 25adiaz-apps/python-books
+  pdf:
+    documentclass: scrreprt
+    papersize: letter
+    fontsize: 11pt
+    geometry: margin=2.3cm
+    pdf-engine: xelatex
+    toc-depth: 2
+    number-depth: 2
+    code-block-bg: "#f5f6f8"
+    monofont: DejaVu Sans Mono
+    monofontoptions: Scale=0.72
+    include-in-header: header.tex

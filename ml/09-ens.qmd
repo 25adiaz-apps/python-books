@@ -1,0 +1,417 @@
+# Árboles y ensambles {#sec-ens}
+
+::: {.content-visible when-format="html"}
+[Abrir en Colab](https://colab.research.google.com/github/{{< var repo >}}/blob/main/ml/notebooks/09-ens.ipynb){.btn .btn-outline-primary .btn-sm role="button"}
+:::
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+Un árbol de decisión divide el espacio de las entradas con preguntas del tipo $x_j\le c$, donde $x_j$ es una variable y $c$ un umbral, y asigna un valor constante a cada región. Un árbol profundo se ajusta demasiado a los datos. Los ensambles combinan muchos árboles y lo corrigen de dos maneras: el bosque aleatorio promedia árboles independientes, y el refuerzo de gradiente (*gradient boosting*) agrega árboles pequeños que corrigen el error de los anteriores. La Figura [-@fig-arb] compara los tres. Ninguno extrapola fuera del rango de los datos.
+
+![Ajuste de una función de una variable: (a) árbol sin límite de profundidad, (b) bosque aleatorio y (c) refuerzo de gradiente. La línea discontinua es la función verdadera.](fig/arboles.svg){#fig-arb width=100% .figpaper}
+
+### `DecisionTreeRegressor`, `DecisionTreeClassifier` {#cmd-52}
+
+```{.python .sig}
+DecisionTreeRegressor(*, criterion='squared_error', max_depth=None, min_samples_split=2, min_samples_leaf=1, max_features=None, max_leaf_nodes=None, ccp_alpha=0.0, monotonic_cst=None, random_state=None, ...)
+DecisionTreeClassifier(*, criterion='gini', max_depth=None, class_weight=None, ...)
+plot_tree(decision_tree, *, max_depth=None, feature_names=None, class_names=None, filled=False, ...)
+export_text(decision_tree, *, feature_names=None, ...)
+```
+
+Entrenan un solo árbol, lo dibujan o lo escriben como reglas.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `criterion` | `str` | Medida para dividir: `'squared_error'`, `'absolute_error'`; en clasificación `'gini'` o `'entropy'` |
+| `max_depth` | `int` | Profundidad máxima |
+| `min_samples_split` | `int` | Mínimo de datos para dividir un nodo |
+| `min_samples_leaf` | `int` | Mínimo de datos en cada hoja |
+| `max_features` | `int, str` | Variables consideradas en cada división |
+| `max_leaf_nodes` | `int` | Máximo de hojas |
+| `ccp_alpha` | `float` | Poda; valores mayores dan árboles más pequeños |
+| `monotonic_cst` | `list` | 1 creciente, $-1$ decreciente y 0 libre para cada variable |
+| `filled` | `bool` | Colorea los nodos |
+
+: {.params}
+
+*Aplicación.* Un árbol de poca profundidad se puede entregar como un diagrama de decisión para inspección o mantenimiento.
+
+```{python}
+#| include: false
+%run -i _ctx/R.py
+reset()
+```
+
+```{python}
+from sklearn.tree import DecisionTreeClassifier, export_text
+tree = DecisionTreeClassifier(max_depth=3, random_state=0)
+tree.fit(Xc_train, yc_train)
+print(export_text(tree, feature_names=list(Xc.columns)))
+```
+
+```{python}
+#| label: fig-c52
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "El mismo árbol dibujado. En cada nodo, la condición verdadera sigue hacia la izquierda"
+from sklearn.tree import plot_tree
+fig, ax = plt.subplots(figsize=(8, 3.6))
+_ = plot_tree(tree, max_depth=2, feature_names=['Golpes SPT', 'CSR', 'Finos', 'Profundidad'],
+          class_names=['No', 'Sí'], filled=True, impurity=False, fontsize=7, ax=ax)
+```
+
+### `RandomForestRegressor`, `RandomForestClassifier` {#cmd-53}
+
+```{.python .sig}
+RandomForestRegressor(n_estimators=100, *, criterion='squared_error', max_depth=None, min_samples_leaf=1, max_features=1.0, bootstrap=True, oob_score=False, n_jobs=None, random_state=None, max_samples=None, ...)
+RandomForestClassifier(n_estimators=100, *, criterion='gini', max_features='sqrt', class_weight=None, ...)
+```
+
+Promedian muchos árboles entrenados con muestras aleatorias de los datos.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `n_estimators` | `int` | Número de árboles; más árboles no causan sobreajuste, solo mayor costo |
+| `max_depth, min_samples_leaf` | `int` | Limitan el tamaño de cada árbol |
+| `max_features` | `float, str` | Fracción de variables consideradas en cada división; valores menores hacen los árboles más distintos |
+| `bootstrap` | `bool` | Usa muestras con reemplazo |
+| `oob_score` | `bool` | Evalúa con los datos que cada árbol no usó |
+| `max_samples` | `float` | Fracción de datos por árbol |
+| `class_weight` | `str` | `'balanced'` o `'balanced_subsample'` |
+
+: {.params}
+
+*Aplicación.* Buen resultado con poco ajuste en casi cualquier tabla. En regresión conviene probar `max_features` entre 0.3 y 1. `ExtraTreesRegressor` agrega más azar y suele ser más rápido.
+
+```{python}
+#| include: false
+%run -i _ctx/R.py
+reset()
+```
+
+```{python}
+from sklearn.ensemble import RandomForestRegressor
+rf = RandomForestRegressor(300, max_features=0.6, oob_score=True,
+                           n_jobs=-1, random_state=0)
+rf.fit(X_train, y_train)
+print(rf.oob_score_, rf.score(X_test, y_test))
+```
+
+```{python}
+#| label: fig-c53
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "El resultado se estabiliza al aumentar los árboles; agregar más no produce sobreajuste"
+ks = [10, 20, 40, 80, 150, 300]
+oob = [RandomForestRegressor(k, max_features=.6, oob_score=True, random_state=0).fit(X_train, y_train).oob_score_ for k in ks]
+ax = bp.fig(w=5)
+ax.plot(ks, oob, 'o-'); bp.lab(ax, 'Número de árboles (-)', '$R^2$ con datos fuera de la muestra (-)')
+```
+
+### `HistGradientBoostingRegressor`, `GradientBoostingRegressor` {#cmd-54}
+
+```{.python .sig}
+HistGradientBoostingRegressor(loss='squared_error', *, quantile=None, learning_rate=0.1, max_iter=100, max_leaf_nodes=31, max_depth=None, min_samples_leaf=20, l2_regularization=0.0, categorical_features='from_dtype', monotonic_cst=None, early_stopping='auto', random_state=None, ...)
+GradientBoostingRegressor(*, loss='squared_error', learning_rate=0.1, n_estimators=100, subsample=1.0, max_depth=3, random_state=None, ...)
+```
+
+Refuerzo de gradiente. La primera versión agrupa los valores en intervalos y es mucho más rápida con miles de datos.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `loss` | `str` | `'squared_error'`, `'absolute_error'`, `'quantile'`, `'poisson'`, entre otras |
+| `quantile` | `float` | Cuantil cuando `loss='quantile'` |
+| `learning_rate` | `float` | Peso de cada árbol; valores menores requieren más árboles |
+| `max_iter, n_estimators` | `int` | Número de árboles |
+| `max_leaf_nodes, max_depth` | `int` | Tamaño de cada árbol |
+| `min_samples_leaf` | `int` | Mínimo de datos por hoja |
+| `l2_regularization` | `float` | Penalización de los valores de las hojas |
+| `categorical_features` | `list` | Columnas categóricas; por defecto, las de tipo `category` |
+| `monotonic_cst` | `list, dict` | Restricción creciente o decreciente por variable |
+| `early_stopping` | `bool, str` | Detiene el entrenamiento si no mejora |
+| `subsample` | `float` | Fracción de datos por árbol |
+
+: {.params}
+
+*Aplicación.* `HistGradientBoostingRegressor` admite datos faltantes y categorías sin transformarlos. Las restricciones monótonas incorporan conocimiento físico, por ejemplo que la resistencia no aumenta con el agua. Existe la versión para clasificación de ambas.
+
+```{python}
+#| include: false
+%run -i _ctx/R.py
+reset()
+```
+
+```{python}
+from sklearn.ensemble import HistGradientBoostingRegressor
+data = df.drop(columns='strength').astype({'curing': 'category'})
+hgb = HistGradientBoostingRegressor(
+    monotonic_cst={'water': -1, 'age': 1}, random_state=0)
+hgb.fit(data.loc[X_train.index], y_train)
+print(hgb.score(data.loc[X_test.index], y_test))
+```
+
+```{python}
+#| label: fig-c54
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Predicción para una mezcla al variar solo el agua, con y sin restricción monótona"
+free = HistGradientBoostingRegressor(random_state=0).fit(data.loc[X_train.index], y_train)
+r = data.iloc[[0] * 80].copy(); r['water'] = np.linspace(140, 220, 80)
+ax = bp.fig(w=5)
+ax.plot(r['water'], free.predict(r), '--', color='0.5', label='Sin restricción')
+ax.plot(r['water'], hgb.predict(r), color=B, label='Decreciente con el agua')
+bp.lab(ax, 'Agua (kg/m³)', 'Resistencia (MPa)', legend=True)
+```
+
+### `XGBRegressor`, `XGBClassifier` {#cmd-55}
+
+```{.python .sig}
+XGBRegressor(*, n_estimators=None, max_depth=None, learning_rate=None, subsample=None, colsample_bytree=None, min_child_weight=None, gamma=None, reg_alpha=None, reg_lambda=None, objective=None, eval_metric=None, early_stopping_rounds=None, monotone_constraints=None, enable_categorical=True, device=None, random_state=None, ...)
+model.fit(X, y, eval_set=None, verbose=True)
+```
+
+Refuerzo de gradiente de la librería XGBoost [@xgb]. Un valor `None` deja el valor interno de la librería.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `n_estimators` | `int` | Número máximo de árboles |
+| `max_depth` | `int` | Profundidad; valores usuales entre 3 y 8 |
+| `learning_rate` | `float` | Peso de cada árbol; valores usuales entre 0.01 y 0.3 |
+| `subsample, colsample_bytree` | `float` | Fracción de filas y de columnas por árbol |
+| `min_child_weight` | `float` | Peso mínimo en una hoja |
+| `gamma` | `float` | Mejora mínima para dividir |
+| `reg_alpha, reg_lambda` | `float` | Penalizaciones tipo Lasso y Ridge |
+| `objective` | `str` | `'reg:squarederror'`, `'binary:logistic'`, `'count:poisson'`, entre otros |
+| `eval_metric` | `str` | Métrica de seguimiento: `'rmse'`, `'mae'`, `'logloss'`, `'auc'` |
+| `early_stopping_rounds` | `int` | Detiene si la validación no mejora en ese número de árboles |
+| `monotone_constraints` | `dict` | Restricción por variable |
+| `enable_categorical` | `bool` | Admite columnas de tipo `category` |
+| `device` | `str` | `'cpu'` o `'cuda'` |
+| `eval_set` | `list` | Datos de validación |
+
+: {.params}
+
+*Aplicación.* Entre las opciones más precisas para datos en tabla. La parada temprana usa una parte del entrenamiento, nunca el conjunto de prueba. En clasificación, `scale_pos_weight` compensa el desbalance.
+
+```{python}
+#| include: false
+%run -i _ctx/R.py
+reset()
+```
+
+```{python}
+from xgboost import XGBRegressor
+X_fit, X_val, y_fit, y_val = train_test_split(X_train, y_train, random_state=0)
+xgb = XGBRegressor(n_estimators=2000, learning_rate=0.05, max_depth=4,
+                   subsample=0.8, early_stopping_rounds=30, random_state=0)
+xgb.fit(X_fit, y_fit, eval_set=[(X_val, y_val)], verbose=False)
+print(xgb.best_iteration, xgb.score(X_test, y_test))
+```
+
+```{python}
+#| label: fig-c55
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "El entrenamiento se detiene cuando el error de validación deja de bajar"
+xgb.fit(X_fit, y_fit, eval_set=[(X_fit, y_fit), (X_val, y_val)], verbose=False)
+e = xgb.evals_result(); ax = bp.fig(w=5)
+ax.semilogy(e['validation_0']['rmse'], label='Entrenamiento'); ax.semilogy(e['validation_1']['rmse'], label='Validación')
+ax.axvline(xgb.best_iteration, color='k', ls='--', lw=.9, label='Mejor iteración')
+bp.lab(ax, 'Número de árboles (-)', 'RMSE (MPa)', legend=True)
+```
+
+### `LGBMRegressor`, `LGBMClassifier` {#cmd-56}
+
+```{.python .sig}
+LGBMRegressor(*, boosting_type='gbdt', num_leaves=31, max_depth=-1, learning_rate=0.1, n_estimators=100, min_child_samples=20, subsample=1.0, colsample_bytree=1.0, reg_alpha=0.0, reg_lambda=0.0, random_state=None, ...)
+lightgbm.early_stopping(stopping_rounds, first_metric_only=False, verbose=True, min_delta=0.0)
+```
+
+Refuerzo de gradiente de la librería LightGBM, que hace crecer los árboles hoja por hoja.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `num_leaves` | `int` | Número de hojas; es el control principal de la complejidad |
+| `max_depth` | `int` | Profundidad máxima; $-1$ sin límite |
+| `min_child_samples` | `int` | Mínimo de datos por hoja |
+| `subsample, colsample_bytree` | `float` | Fracción de filas y de columnas |
+| `reg_alpha, reg_lambda` | `float` | Penalizaciones |
+| `stopping_rounds` | `int` | Árboles sin mejora antes de detenerse |
+
+: {.params}
+
+*Aplicación.* Conjuntos grandes, con cientos de miles de filas. Con pocos datos se reduce `num_leaves` y se aumenta `min_child_samples`.
+
+```{python}
+#| include: false
+%run -i _ctx/R.py
+reset()
+```
+
+```{python}
+import lightgbm as lgb
+m = lgb.LGBMRegressor(n_estimators=1000, learning_rate=0.05, num_leaves=15,
+                      verbose=-1, random_state=0)
+X_fit, X_val, y_fit, y_val = train_test_split(X_train, y_train, random_state=0)
+m.fit(X_fit, y_fit, eval_X=X_val, eval_y=y_val,
+      callbacks=[lgb.early_stopping(30, verbose=False)])
+print(m.score(X_test, y_test))
+```
+
+```{python}
+#| label: fig-c56
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Contribución de cada variable a la reducción del error en los árboles de LightGBM"
+i = np.argsort(m.booster_.feature_importance('gain')); es = np.array(['Cemento', 'Agua', 'Ceniza', 'Agregado', 'Edad'])
+g = m.booster_.feature_importance('gain'); ax = bp.fig(w=5, h=2.4)
+ax.barh(es[i], g[i] / g.sum() * 100)
+bp.lab(ax, 'Parte de la ganancia total (%)', '')
+```
+
+### `VotingRegressor`, `StackingRegressor`, `BaggingRegressor` {#cmd-57}
+
+```{.python .sig}
+VotingRegressor(estimators, *, weights=None, n_jobs=None, verbose=False)
+StackingRegressor(estimators, final_estimator=None, *, cv=None, n_jobs=None, passthrough=False, verbose=0)
+BaggingRegressor(estimator=None, n_estimators=10, *, max_samples=None, max_features=1.0, bootstrap=True, random_state=None, ...)
+```
+
+Combinan modelos. El primero los promedia, el segundo entrena otro modelo con sus predicciones y el tercero repite un mismo modelo con muestras distintas.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `estimators` | `list` | Pares de nombre y modelo |
+| `weights` | `list` | Peso de cada modelo |
+| `final_estimator` | – | Modelo que combina; por defecto `RidgeCV` |
+| `cv` | `int` | Validación para generar las predicciones intermedias |
+| `passthrough` | `bool` | Entrega también las entradas originales |
+| `max_samples, max_features` | `float` | Fracción de datos y de variables |
+
+: {.params}
+
+*Aplicación.* La mejora suele ser pequeña y es mayor cuando los modelos son de tipos distintos. Existen las versiones para clasificación.
+
+```{python}
+#| include: false
+%run -i _ctx/R.py
+reset()
+```
+
+```{python}
+from sklearn.ensemble import RandomForestRegressor, StackingRegressor
+from sklearn.svm import SVR
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+stack = StackingRegressor([
+    ('rf', RandomForestRegressor(100, random_state=0)),
+    ('svr', make_pipeline(StandardScaler(), SVR(C=100)))], cv=3)
+print(stack.fit(X_train, y_train).score(X_test, y_test))
+```
+
+```{python}
+#| label: fig-c57
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Cada modelo por separado y la combinación. El eje empieza en 0.8"
+s = {n: e.score(X_test, y_test) for n, e in stack.named_estimators_.items()}
+v = [s['rf'], s['svr'], stack.score(X_test, y_test)]
+ax = bp.fig(w=4.5, h=2.4)
+b = ax.bar(['Bosque', 'SVR', 'Apilado'], v, width=.5, color=['0.7', '0.7', B]); ax.bar_label(b, fmt='%.3f')
+ax.set_ylim(.8, 1); bp.lab(ax, '', '$R^2$ de prueba (-)')
+```
+
+### `AdaBoostClassifier`, `ExtraTreesRegressor` {#cmd-58}
+
+```{.python .sig}
+AdaBoostClassifier(estimator=None, *, n_estimators=50, learning_rate=1.0, random_state=None)
+ExtraTreesRegressor(n_estimators=100, *, max_depth=None, min_samples_leaf=1, max_features=1.0, bootstrap=False, n_jobs=None, random_state=None, ...)
+```
+
+`AdaBoostClassifier` da más peso a los casos mal clasificados en cada paso. `ExtraTreesRegressor` elige los umbrales al azar.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `estimator` | – | Modelo base; por defecto un árbol de una división |
+| `n_estimators` | `int` | Número de modelos |
+| `learning_rate` | `float` | Peso de cada modelo |
+| `max_features` | `float` | Fracción de variables por división |
+
+: {.params}
+
+*Aplicación.* `AdaBoostClassifier` es sensible a etiquetas erróneas. `ExtraTreesRegressor` da superficies de respuesta más suaves que un bosque aleatorio.
+
+```{python}
+#| include: false
+%run -i _ctx/R.py
+reset()
+```
+
+```{python}
+from sklearn.ensemble import ExtraTreesRegressor
+et = ExtraTreesRegressor(200, random_state=0).fit(X_train, y_train)
+print(et.score(X_test, y_test))
+```
+
+```{python}
+#| label: fig-c58
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "ExtraTrees corta en umbrales al azar y da una curva más suave que el bosque aleatorio"
+from sklearn.ensemble import RandomForestRegressor
+rng = np.random.default_rng(0)
+u = np.sort(rng.uniform(0, 6, 60))[:, None]; w = np.sin(u[:, 0]) + rng.normal(0, .2, 60); g = np.linspace(0, 6, 500)[:, None]
+ax = bp.fig(w=5.5); ax.plot(u, w, '.', color='0.6')
+for n, e in (('Bosque aleatorio', RandomForestRegressor), ('ExtraTrees', ExtraTreesRegressor)):
+    ax.plot(g, e(300, min_samples_leaf=3, random_state=0).fit(u, w).predict(g), label=n)
+bp.lab(ax, 'x (-)', 'y (-)', legend=True)
+```
+
+::: {.content-visible when-format="html"}
+## Figura interactiva: profundidad de un árbol
+
+Un árbol poco profundo no sigue la función y uno muy profundo aprende el ruido.
+
+```{python}
+#| code-fold: true
+#| code-summary: "Código de la figura"
+%run -i _ctx/setup.ipy
+import plotly.graph_objects as go
+from sklearn.tree import DecisionTreeRegressor
+rng = np.random.default_rng(0)
+u = np.sort(rng.uniform(0, 6, 80)); w = np.sin(u) + rng.normal(0, .25, 80); g = np.linspace(0, 6, 600)
+fr = [[go.Scatter(x=u, y=w, mode='markers', name='Datos', marker=dict(size=5)), go.Scatter(x=g, y=DecisionTreeRegressor(max_depth=k).fit(u[:, None], w).predict(g[:, None]), name='Árbol')] for k in range(1, 11)]
+bp.slider(fr, range(1, 11), 'Profundidad = ', 2, xaxis_title='x (-)', yaxis_title='y (-)')
+```
+:::
+
+::: {.content-visible when-format="html"}
+## Preguntas de repaso
+
+
+::: {.quiz answer="2"}
+**1.** En un bosque aleatorio, aumentar el número de árboles
+
+- Produce sobreajuste
+- Estabiliza el resultado
+
+::: {.why}
+Los árboles son independientes y se promedian. En el refuerzo de gradiente, en cambio, demasiados árboles sí sobreajustan.
+:::
+:::
+
+::: {.quiz answer="2"}
+**2.** Un modelo de árboles entrenado con edades de 3 a 90 días predice a 365 días
+
+- Extrapola la tendencia
+- Repite un valor cercano al de 90 días
+
+::: {.why}
+Los árboles no extrapolan: dan valores constantes fuera del rango de entrenamiento.
+:::
+:::
+:::

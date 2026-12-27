@@ -1,0 +1,931 @@
+# Redes neuronales {#sec-nn}
+
+::: {.content-visible when-format="html"}
+[Abrir en Colab](https://colab.research.google.com/github/{{< var repo >}}/blob/main/ml/notebooks/14-nn.ipynb){.btn .btn-outline-primary .btn-sm role="button"}
+:::
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+Una red neuronal es una sucesión de capas. Una capa densa calcula
+
+
+$$
+\mathbf a^{(l)}=g\!\left(\mathbf W^{(l)}\mathbf a^{(l-1)}+\mathbf b^{(l)}\right),
+$$ {#eq-capa}
+
+
+donde $\mathbf a^{(l-1)}$ es la salida de la capa anterior (la primera es $\mathbf x$), $\mathbf W^{(l)}$ la matriz de pesos, $\mathbf b^{(l)}$ el vector de sesgos, $g$ una función de activación no lineal y $l$ el número de la capa. Los pesos y sesgos forman $\boldsymbol\theta$ y se ajustan por descenso de gradiente,
+
+
+$$
+\boldsymbol\theta\leftarrow\boldsymbol\theta-\eta\,\nabla_{\boldsymbol\theta}J,
+$$ {#eq-gd}
+
+
+donde $J$ es la pérdida calculada con un lote de datos y $\eta$ la tasa de aprendizaje. La retropropagación calcula el gradiente $\nabla_{\boldsymbol\theta}J$. Una época es una pasada por todos los datos de entrenamiento.
+
+Con tablas pequeñas, los ensambles de árboles suelen dar resultados iguales o mejores con menos trabajo. Las redes tienen ventaja con imágenes, señales, texto y grandes volúmenes de datos.
+
+![Elementos de una red: (a) red densa con una capa oculta, (b) funciones de activación y (c) convolución de una señal con un filtro de tres puntos.](fig/redes.svg){#fig-nn width=100% .figpaper}
+
+## Red densa en scikit-learn
+
+### `MLPRegressor`, `MLPClassifier` {#cmd-83}
+
+```{.python .sig}
+MLPRegressor(loss='squared_error', hidden_layer_sizes=(100,), activation='relu', *, solver='adam', alpha=0.0001, batch_size='auto', learning_rate_init=0.001, max_iter=200, early_stopping=False, random_state=None, ...)
+MLPClassifier(hidden_layer_sizes=(100,), activation='relu', *, solver='adam', alpha=0.0001, ...)
+```
+
+Red densa con la misma interfaz que los demás modelos.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `hidden_layer_sizes` | `tuple` | Neuronas de cada capa oculta, como `(64, 32)` |
+| `activation` | `str` | `'relu'`, `'tanh'` o `'logistic'` |
+| `solver` | `str` | `'adam'`; `'lbfgs'` funciona bien con pocos datos |
+| `alpha` | `float` | Regularización |
+| `learning_rate_init` | `float` | Tasa de aprendizaje inicial |
+| `max_iter` | `int` | Máximo de épocas |
+| `early_stopping` | `bool` | Separa datos de validación y se detiene si no mejora |
+
+: {.params}
+
+*Aplicación.* Primera prueba de una red en tablas, sin salir de scikit-learn. Las entradas se escalan siempre; en regresión también conviene escalar la salida.
+
+```{python}
+#| include: false
+%run -i _ctx/R.py
+reset()
+```
+
+```{python}
+from sklearn.compose import TransformedTargetRegressor
+from sklearn.neural_network import MLPRegressor
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+net = MLPRegressor(hidden_layer_sizes=(32, 32), learning_rate_init=0.01,
+                   alpha=0.1, early_stopping=True, n_iter_no_change=30,
+                   max_iter=1000, random_state=0)
+m = TransformedTargetRegressor(make_pipeline(StandardScaler(), net),
+                               transformer=StandardScaler())
+print(m.fit(X_train, y_train).score(X_test, y_test))
+```
+
+```{python}
+#| label: fig-c83
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Avance del entrenamiento. Se detiene cuando la validación no mejora en 30 épocas"
+ax = bp.fig(2, h=2.6); nn_ = m.regressor_[-1]
+ax[0].semilogy(nn_.loss_curve_); ax[1].plot(nn_.validation_scores_, color=R); ax[1].set_ylim(0, 1)
+bp.lab(ax[0], 'Época (-)', 'Pérdida (-)', '(a) Entrenamiento'); bp.lab(ax[1], 'Época (-)', '$R^2$ (-)', '(b) Validación')
+```
+
+## PyTorch: tensores y datos
+
+### `torch.tensor`, `device` {#cmd-84}
+
+```{.python .sig}
+torch.tensor(data, *, dtype=None, device=None, requires_grad=False)
+torch.from_numpy(ndarray)
+x.to(device)
+x.detach().cpu().numpy()
+torch.manual_seed(seed)
+```
+
+Crean tensores, que son arreglos con cálculo automático de derivadas y uso de tarjeta gráfica, y los convierten a NumPy.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `data` | `list` | Valores |
+| `dtype` | `type` | `torch.float32` para entradas; `torch.long` para clases |
+| `device` | `str` | `'cpu'`, `'cuda'` (NVIDIA) o `'mps'` (Mac) |
+| `requires_grad` | `bool` | Registra las operaciones para derivar |
+
+: {.params}
+
+*Aplicación.* NumPy usa 64 bits y las redes 32; mezclarlos produce el error de tipo más común. El modelo y los datos deben estar en el mismo dispositivo.
+
+```{python}
+#| include: false
+%run -i _ctx/T.py
+reset()
+```
+
+```{python}
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
+xt = torch.tensor(X_train.to_numpy(), dtype=torch.float32, device=device)
+print(xt.shape, xt.dtype, xt.mean(dim=0))
+```
+
+```{python}
+#| label: fig-c84
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Conversión de los datos hasta el dispositivo de cálculo"
+bp.flow(['DataFrame', 'NumPy', 'Tensor', 'GPU o CPU'], ['columnas', 'float64', 'float32', 'device'], w=6)
+```
+
+### `backward`, `torch.autograd.grad`, `no_grad` {#cmd-85}
+
+```{.python .sig}
+loss.backward()
+torch.autograd.grad(outputs, inputs, grad_outputs=None, retain_graph=None, create_graph=False, ...)
+torch.no_grad()
+```
+
+Calculan derivadas por diferenciación automática, o la desactivan para predecir.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `outputs, inputs` | – | Función y variables respecto a las que se deriva |
+| `grad_outputs` | – | Vector que multiplica la derivada; unos del tamaño de `outputs` |
+| `create_graph` | `bool` | Permite derivar de nuevo, para segundas derivadas |
+| `retain_graph` | `bool` | Conserva el grafo para otra derivada |
+
+: {.params}
+
+*Aplicación.* `backward` guarda el gradiente en `.grad` de cada parámetro. `autograd.grad` deriva la salida respecto a la entrada, lo que se usa en redes informadas por la física y en análisis de sensibilidad.
+
+```{python}
+#| include: false
+%run -i _ctx/T.py
+reset()
+```
+
+```{python}
+x = torch.linspace(0, 1, 5, requires_grad=True)
+y = x**3
+dy = torch.autograd.grad(y, x, torch.ones_like(y), create_graph=True)[0]
+d2y = torch.autograd.grad(dy, x, torch.ones_like(dy))[0]     # 6x
+print(dy.detach(), d2y)
+```
+
+```{python}
+#| label: fig-c85
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Función y derivadas obtenidas por diferenciación automática"
+x = torch.linspace(-1, 1, 100, requires_grad=True); y = x**3
+dy = torch.autograd.grad(y.sum(), x, create_graph=True)[0]; d2y = torch.autograd.grad(dy.sum(), x)[0]
+ax = bp.fig(w=5)
+for s, n in ((y, '$y=x^3$'), (dy, "$y'=3x^2$"), (d2y, "$y''=6x$")):
+    ax.plot(x.detach(), s.detach(), label=n)
+bp.lab(ax, 'x (-)', 'Valor (-)', legend=True)
+```
+
+### `Dataset`, `TensorDataset`, `DataLoader` {#cmd-86}
+
+```{.python .sig}
+TensorDataset(*tensors)
+DataLoader(dataset, batch_size=1, shuffle=None, sampler=None, num_workers=0, pin_memory=False, drop_last=False, ...)
+random_split(dataset, lengths, ...)
+```
+
+Organizan los datos y los entregan por lotes. Una clase propia derivada de `Dataset` define `__len__` y `__getitem__`.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `tensors` | – | Tensores con el mismo número de filas |
+| `batch_size` | `int` | Tamaño del lote; valores usuales 16 a 256 |
+| `shuffle` | `bool` | Mezcla en cada época; `True` en entrenamiento |
+| `sampler` | – | Regla para elegir muestras, por ejemplo con pesos por clase |
+| `num_workers` | `int` | Procesos que leen datos |
+| `pin_memory` | `bool` | Acelera el paso a la tarjeta gráfica |
+| `drop_last` | `bool` | Descarta el último lote incompleto |
+| `lengths` | `list` | Cantidades o fracciones de cada parte |
+
+: {.params}
+
+*Aplicación.* Un `Dataset` propio lee cada imagen o registro solo cuando se necesita, lo que permite trabajar con conjuntos que no caben en memoria.
+
+```{python}
+#| include: false
+%run -i _ctx/T.py
+reset()
+```
+
+```{python}
+from torch.utils.data import DataLoader, Dataset
+class SignalSet(Dataset):
+    def __init__(self, signals, labels):
+        self.signals, self.labels = signals, labels
+    def __len__(self):
+        return len(self.labels)
+    def __getitem__(self, i):
+        x = torch.tensor(self.signals[i], dtype=torch.float32)[None]
+        return x, int(self.labels[i])
+loader = DataLoader(SignalSet(np.random.rand(100, 256), np.zeros(100)),
+                    batch_size=16, shuffle=True)
+xb, yb = next(iter(loader))
+print(xb.shape)                      # (16, 1, 256)
+```
+
+```{python}
+#| label: fig-c86
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Un lote del `DataLoader`: 16 señales de 256 puntos"
+ax = bp.fig(w=6, h=2.4)
+c = ax.imshow(xb[:, 0], aspect='auto', cmap='viridis'); ax.grid(False); plt.colorbar(c, label='Amplitud (-)')
+bp.lab(ax, 'Punto de la señal (-)', 'Señal dentro del lote (-)')
+```
+
+## PyTorch: capas
+
+### `nn.Module`, `nn.Sequential` {#cmd-87}
+
+```{.python .sig}
+class Net(nn.Module):
+    def __init__(self): ...
+    def forward(self, x): ...
+nn.Sequential(*layers)
+model.parameters()
+model.train()
+model.eval()
+```
+
+Definen una red. `Sequential` encadena capas y `Module` permite cualquier estructura.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `layers` | – | Capas en orden |
+| `x` | – | Lote de entrada |
+
+: {.params}
+
+*Aplicación.* `train()` y `eval()` cambian el comportamiento de `Dropout` y `BatchNorm`. Olvidar `eval()` antes de predecir da resultados que varían de una llamada a otra.
+
+```{python}
+#| include: false
+%run -i _ctx/T.py
+reset()
+```
+
+```{python}
+class Net(nn.Module):
+    def __init__(self, n_in):
+        super().__init__()
+        self.body = nn.Sequential(nn.Linear(n_in, 32), nn.ReLU())
+        self.head = nn.Linear(32, 1)
+    def forward(self, x):
+        return self.head(self.body(x)).squeeze(1)
+model = Net(5)
+print(sum(p.numel() for p in model.parameters()), 'parameters')
+```
+
+```{python}
+#| label: fig-c87
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Capas de `Net` y tamaño de los datos con un lote de 16 muestras"
+bp.flow(['Entrada', 'Linear(5, 32)', 'ReLU', 'Linear(32, 1)', 'Salida'], ['(16, 5)', '192 parámetros', '(16, 32)', '33 parámetros', '(16,)'],
+        colors=['white', '#eef2f8', '#fbf1e6', '#eef2f8', '#eaf4ec'])
+```
+
+### `nn.Linear` y activaciones {#cmd-88}
+
+```{.python .sig}
+nn.Linear(in_features, out_features, bias=True, ...)
+nn.ReLU()
+nn.LeakyReLU(negative_slope=0.01)
+nn.GELU()
+nn.Tanh()
+nn.Sigmoid()
+nn.Softmax(dim=None)
+```
+
+Capa densa de la ecuación ([-@eq-capa]) y funciones de activación.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `in_features, out_features` | `int` | Tamaño de la entrada y de la salida |
+| `bias` | `bool` | Incluye el sesgo |
+| `negative_slope` | `float` | Pendiente para valores negativos |
+| `dim` | `int` | Dimensión en la que las probabilidades suman uno |
+
+: {.params}
+
+*Aplicación.* `ReLU` o `GELU` en capas ocultas; `Tanh` cuando se necesitan derivadas de orden superior. La capa final no lleva activación en regresión. En clasificación tampoco, porque las pérdidas de PyTorch ya la incluyen.
+
+```{python}
+#| include: false
+%run -i _ctx/T.py
+reset()
+```
+
+```{python}
+layer = nn.Linear(5, 8)
+out = torch.relu(layer(torch.randn(16, 5)))
+print(out.shape)
+```
+
+```{python}
+#| label: fig-c88
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Funciones de activación. En `LeakyReLU` se usó una pendiente negativa de 0.1"
+z = torch.linspace(-4, 4, 200); ax = bp.fig(w=5.5)
+for n, f in (('ReLU', nn.ReLU()), ('LeakyReLU', nn.LeakyReLU(.1)), ('GELU', nn.GELU()), ('Tanh', nn.Tanh()), ('Sigmoid', nn.Sigmoid())):
+    ax.plot(z, f(z), label=n)
+ax.set_ylim(-1.2, 3); bp.lab(ax, 'Entrada de la neurona (-)', 'Salida (-)', legend=True)
+```
+
+### `nn.Conv1d`, `nn.Conv2d`, `nn.MaxPool1d` {#cmd-89}
+
+```{.python .sig}
+nn.Conv1d(in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, ...)
+nn.Conv2d(in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, ...)
+nn.ConvTranspose1d(in_channels, out_channels, kernel_size, stride=1, padding=0, output_padding=0, ...)
+nn.MaxPool1d(kernel_size, stride=None, padding=0, ...)
+nn.AdaptiveAvgPool1d(output_size)
+```
+
+Aplican filtros que recorren una señal o una imagen, aumentan la longitud (`ConvTranspose1d`) o la reducen.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `in_channels` | `int` | Canales de entrada: sensores, o colores de una imagen |
+| `out_channels` | `int` | Número de filtros |
+| `kernel_size` | `int` | Tamaño del filtro |
+| `stride` | `int` | Avance del filtro |
+| `padding` | `int, str` | Ceros agregados en los bordes; `'same'` conserva la longitud |
+| `dilation` | `int` | Separación entre puntos del filtro, que amplía su alcance |
+| `groups` | `int` | Conexiones entre canales |
+| `output_size` | `int` | Longitud final |
+
+: {.params}
+
+*Aplicación.* La longitud de salida es $\lfloor (N+2p-d(k-1)-1)/s\rfloor+1$, donde $N$ es la longitud de entrada, $p$ el relleno, $d$ la dilatación, $k$ el tamaño del filtro y $s$ el avance. Se usan en vibraciones, detección de grietas y separación de señales. La entrada tiene la forma (muestras, canales, puntos).
+
+```{python}
+#| include: false
+%run -i _ctx/T.py
+reset()
+```
+
+```{python}
+net = nn.Sequential(nn.Conv1d(3, 16, 9, padding='same'), nn.ReLU(),
+                    nn.MaxPool1d(4), nn.Conv1d(16, 32, 9, padding='same'),
+                    nn.ReLU(), nn.AdaptiveAvgPool1d(1), nn.Flatten())
+print(net(torch.randn(8, 3, 512)).shape)      # (8, 32)
+```
+
+```{python}
+#| label: fig-c89
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Tamaño de los datos (señales, canales, puntos) después de cada capa"
+bp.flow(['Señal', 'Conv1d', 'MaxPool1d', 'Conv1d', 'Promedio', 'Vector'], ['(8, 3, 512)', '(8, 16, 512)', '(8, 16, 128)', '(8, 32, 128)', '(8, 32, 1)', '(8, 32)'],
+        w=7, colors=['white', '#eef2f8', '#fbf1e6', '#eef2f8', '#fbf1e6', '#eaf4ec'])
+```
+
+### `nn.LSTM`, `nn.GRU` {#cmd-90}
+
+```{.python .sig}
+nn.LSTM(input_size, hidden_size, num_layers=1, bias=True, batch_first=False, dropout=0.0, bidirectional=False, ...)
+nn.GRU(input_size, hidden_size, num_layers=1, ...)
+```
+
+Capas recurrentes, que recorren una secuencia y conservan una memoria.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `input_size` | `int` | Variables en cada instante |
+| `hidden_size` | `int` | Tamaño de la memoria |
+| `num_layers` | `int` | Capas apiladas |
+| `batch_first` | `bool` | `True` usa la forma (muestras, tiempo, variables) |
+| `dropout` | `float` | Desactivación entre capas; actúa si hay más de una |
+| `bidirectional` | `bool` | Recorre también en sentido inverso; usa datos futuros |
+
+: {.params}
+
+*Aplicación.* Pronóstico de caudal, demanda o tránsito y sustitución de análisis dinámicos en el tiempo. `GRU` tiene menos parámetros. `LSTM` devuelve todas las salidas y el estado final.
+
+```{python}
+#| include: false
+%run -i _ctx/T.py
+reset()
+```
+
+```{python}
+lstm = nn.LSTM(input_size=4, hidden_size=32, batch_first=True)
+out, (h, c) = lstm(torch.randn(8, 48, 4))
+forecast = nn.Linear(32, 1)(out[:, -1])        # last time step
+print(out.shape, forecast.shape)
+```
+
+```{python}
+#| label: fig-c90
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "La capa recorre los 48 instantes. Cada estado $h_t$ resume lo visto hasta $t$, y el último se usa para el pronóstico"
+bp.flow(['$x_1$', '$x_2$', '$x_3$', '...', '$x_{48}$', 'Linear'], ['$h_1$', '$h_2$', '$h_3$', '', '$h_{48}$', 'pronóstico'],
+        colors=['#eef2f8'] * 5 + ['#eaf4ec'])
+```
+
+### `nn.BatchNorm1d`, `nn.LayerNorm`, `nn.Dropout` {#cmd-91}
+
+```{.python .sig}
+nn.BatchNorm1d(num_features, eps=1e-05, momentum=0.1, affine=True, ...)
+nn.LayerNorm(normalized_shape, eps=1e-05, ...)
+nn.Dropout(p=0.5, inplace=False)
+nn.Flatten(start_dim=1, end_dim=-1)
+```
+
+Normalizan las salidas intermedias para estabilizar el entrenamiento, desactivan neuronas al azar para reducir el sobreajuste o convierten la salida en un vector.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `num_features` | `int` | Canales o neuronas |
+| `normalized_shape` | `int` | Tamaño de la última dimensión |
+| `momentum` | `float` | Peso del lote actual en los promedios guardados |
+| `p` | `float` | Probabilidad de desactivar cada neurona |
+
+: {.params}
+
+*Aplicación.* `BatchNorm` es usual en redes convolucionales con lotes de 16 o más. `LayerNorm` se usa en redes recurrentes y transformadores.
+
+```{python}
+#| include: false
+%run -i _ctx/T.py
+reset()
+```
+
+```{python}
+block = nn.Sequential(nn.Linear(5, 32), nn.BatchNorm1d(32), nn.ReLU(),
+                      nn.Dropout(0.2))
+print(block(torch.randn(16, 5)).shape)
+```
+
+```{python}
+#| label: fig-c91
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "(a) La normalización centra y escala. (b) Las celdas blancas son neuronas desactivadas en ese paso"
+z = torch.randn(400, 1) * 4 + 7; bn = nn.BatchNorm1d(1)
+ax = bp.fig(2, h=2.4)
+ax[0].hist(z.numpy()[:, 0], 30, alpha=.6, label='Antes'); ax[0].hist(bn(z).detach().numpy()[:, 0], 30, alpha=.6, label='Después')
+ax[1].imshow(nn.Dropout(.2)(torch.ones(8, 24)), cmap='Blues', aspect='auto'); ax[1].grid(False)
+bp.lab(ax[0], 'Salida de la neurona (-)', 'Número de datos', '(a) BatchNorm', True); bp.lab(ax[1], 'Neurona (-)', 'Muestra (-)', '(b) Dropout, p = 0.2')
+```
+
+### `nn.TransformerEncoder`, `nn.MultiheadAttention`, `nn.Embedding` {#cmd-92}
+
+```{.python .sig}
+nn.TransformerEncoderLayer(d_model, nhead, dim_feedforward=2048, dropout=0.1, batch_first=False, norm_first=False, ...)
+nn.TransformerEncoder(encoder_layer, num_layers, norm=None, ...)
+nn.MultiheadAttention(embed_dim, num_heads, dropout=0.0, batch_first=False, ...)
+nn.Embedding(num_embeddings, embedding_dim, padding_idx=None, ...)
+```
+
+Capas de atención, que relacionan todos los instantes de una secuencia entre sí, y capa que asigna un vector a cada categoría.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `d_model, embed_dim` | `int` | Tamaño del vector de cada instante; múltiplo del número de cabezas |
+| `nhead, num_heads` | `int` | Cabezas de atención |
+| `dim_feedforward` | `int` | Neuronas de la capa densa interna |
+| `num_layers` | `int` | Número de capas |
+| `batch_first` | `bool` | Forma (muestras, tiempo, variables) |
+| `norm_first` | `bool` | Normaliza antes de cada bloque, lo que da más estabilidad |
+| `num_embeddings` | `int` | Número de categorías |
+| `embedding_dim` | `int` | Tamaño del vector |
+
+: {.params}
+
+*Aplicación.* Secuencias largas con muchos datos. La atención no distingue el orden, por lo que se suma una codificación de posición. `Embedding` representa categorías como estación, ruta o tipo de elemento.
+
+```{python}
+#| include: false
+%run -i _ctx/T.py
+reset()
+```
+
+```{python}
+layer = nn.TransformerEncoderLayer(32, nhead=4, dim_feedforward=64,
+                                   batch_first=True)
+enc = nn.TransformerEncoder(layer, num_layers=2)
+position = nn.Parameter(torch.zeros(1, 48, 32))
+print(enc(torch.randn(8, 48, 32) + position).shape)
+```
+
+```{python}
+#| label: fig-c92
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Paso de los datos por una capa del codificador. El tamaño no cambia"
+bp.flow(['Secuencia', '+ posición', 'Atención', 'Red densa', 'Salida'], ['(8, 48, 32)', 'orden de los\ninstantes', 'relaciona los 48\ninstantes', 'por instante', '(8, 48, 32)'],
+        colors=['white', '#fbf1e6', '#eef2f8', '#eef2f8', '#eaf4ec'])
+```
+
+## PyTorch: entrenamiento
+
+### Funciones de pérdida {#cmd-93}
+
+```{.python .sig}
+nn.MSELoss(reduction='mean')
+nn.L1Loss(reduction='mean')
+nn.HuberLoss(reduction='mean', delta=1.0)
+nn.CrossEntropyLoss(weight=None, reduction='mean', label_smoothing=0.0, ...)
+nn.BCEWithLogitsLoss(weight=None, reduction='mean', pos_weight=None, ...)
+```
+
+Miden el error que el entrenamiento minimiza.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `reduction` | `str` | `'mean'`, `'sum'` o `'none'` |
+| `delta` | `float` | Error desde el cual la pérdida de Huber es lineal |
+| `weight` | – | Peso de cada clase, como tensor |
+| `label_smoothing` | `float` | Suaviza las etiquetas; reduce el exceso de confianza |
+| `pos_weight` | – | Peso de la clase positiva |
+
+: {.params}
+
+*Aplicación.* Las tres primeras son para regresión; `HuberLoss` tolera valores atípicos. `CrossEntropyLoss` se usa con varias clases y `BCEWithLogitsLoss` con clase binaria o varias etiquetas. Ambas reciben la salida sin `Softmax` ni `Sigmoid`.
+
+```{python}
+#| include: false
+%run -i _ctx/T.py
+reset()
+```
+
+```{python}
+logits = torch.randn(4, 3)
+target = torch.tensor([0, 2, 1, 1])                 # class index
+loss = nn.CrossEntropyLoss(weight=torch.tensor([1.0, 1.0, 5.0]))
+print(loss(logits, target))
+```
+
+```{python}
+#| label: fig-c93
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Forma de las pérdidas. Huber crece como MSE con errores pequeños y como L1 con errores grandes"
+e = torch.linspace(-3, 3, 200); z0 = torch.zeros_like(e); q = np.linspace(.01, 1, 200); ax = bp.fig(2, h=2.6)
+for n, f in (('MSE', nn.MSELoss(reduction='none')), ('L1', nn.L1Loss(reduction='none')), ('Huber', nn.HuberLoss(reduction='none'))):
+    ax[0].plot(e, f(e, z0), label=n)
+ax[0].set_ylim(0, 5); ax[1].plot(q, -np.log(q))
+bp.lab(ax[0], 'Error (-)', 'Pérdida (-)', '(a) Regresión', True); bp.lab(ax[1], 'Probabilidad de la clase correcta (-)', 'Pérdida (-)', '(b) Entropía cruzada')
+```
+
+### `Optimizadores` {#cmd-94}
+
+```{.python .sig}
+torch.optim.SGD(params, lr=0.001, momentum=0, weight_decay=0, nesterov=False, ...)
+torch.optim.Adam(params, lr=0.001, betas=(0.9, 0.999), eps=1e-08, weight_decay=0, ...)
+torch.optim.AdamW(params, lr=0.001, betas=(0.9, 0.999), eps=1e-08, weight_decay=0.01, ...)
+torch.optim.LBFGS(params, lr=1, max_iter=20, history_size=100, line_search_fn=None, ...)
+optimizer.zero_grad()
+optimizer.step()
+```
+
+Actualizan los parámetros a partir del gradiente, según variantes de la ecuación ([-@eq-gd]).
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `params` | – | `model.parameters()` |
+| `lr` | `float` | Tasa de aprendizaje, el hiperparámetro más importante |
+| `momentum` | `float` | Inercia de la actualización; valor usual 0.9 |
+| `weight_decay` | `float` | Regularización de los pesos |
+| `betas` | `tuple` | Promedios del gradiente y de su cuadrado |
+| `max_iter` | `int` | Iteraciones por llamada en `LBFGS` |
+| `line_search_fn` | `str` | `'strong_wolfe'` mejora la estabilidad de `LBFGS` |
+
+: {.params}
+
+*Aplicación.* `AdamW` con `lr` entre $10^{-4}$ y $10^{-3}$ es un buen inicio. `LBFGS` conviene en problemas pequeños sin lotes, como las redes informadas por la física, y requiere una función que recalcule la pérdida.
+
+```{python}
+#| include: false
+%run -i _ctx/T.py
+reset()
+```
+
+```{python}
+model = nn.Linear(5, 1)
+opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-2)
+loss = model(torch.randn(8, 5)).pow(2).mean()
+opt.zero_grad()
+loss.backward()
+opt.step()
+print('loss =', round(loss.item(), 3))
+```
+
+```{python}
+#| label: fig-c94
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Recorrido de tres optimizadores hacia el mínimo de una función alargada, en 35 pasos"
+f = lambda p: p[0]**2 + 12 * p[1]**2
+g = np.meshgrid(np.linspace(-3, .8, 80), np.linspace(-1.2, 1.2, 80)); ax = bp.fig(w=5.5)
+ax.contour(*g, f(g), levels=np.logspace(-1, 1.4, 9), colors='0.7', linewidths=.7)
+for n, o, k in (('SGD', torch.optim.SGD, dict(lr=.07)), ('SGD con momento', torch.optim.SGD, dict(lr=.02, momentum=.8)), ('Adam', torch.optim.Adam, dict(lr=.2))):
+    p = torch.tensor([-2.8, 1.], requires_grad=True); op = o([p], **k); h = [p.detach().numpy().copy()]
+    for _ in range(35):
+        op.zero_grad(); f(p).backward(); op.step(); h.append(p.detach().numpy().copy())
+    ax.plot(*np.array(h).T, 'o-', ms=2.5, lw=1, label=n)
+bp.lab(ax, 'Parámetro $θ_1$ (-)', 'Parámetro $θ_2$ (-)', legend=True)
+```
+
+### Tasa de aprendizaje variable y recorte del gradiente {#cmd-95}
+
+```{.python .sig}
+ReduceLROnPlateau(optimizer, mode='min', factor=0.1, patience=10, min_lr=0, ...)
+StepLR(optimizer, step_size, gamma=0.1, ...)
+CosineAnnealingLR(optimizer, T_max, eta_min=0.0, ...)
+nn.utils.clip_grad_norm_(parameters, max_norm, norm_type=2.0, ...)
+```
+
+Reducen la tasa de aprendizaje durante el entrenamiento y limitan el tamaño del gradiente.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `mode` | `str` | `'min'` si la métrica debe bajar |
+| `factor, gamma` | `float` | Factor de reducción |
+| `patience` | `int` | Épocas sin mejora antes de reducir |
+| `step_size` | `int` | Épocas entre reducciones |
+| `T_max` | `int` | Épocas de la curva coseno |
+| `eta_min, min_lr` | `float` | Tasa mínima |
+| `max_norm` | `float` | Norma máxima del gradiente |
+
+: {.params}
+
+*Aplicación.* `scheduler.step()` se llama una vez por época, después del optimizador; en `ReduceLROnPlateau` recibe la pérdida de validación. El recorte evita saltos en redes recurrentes y se aplica entre `backward()` y `step()`.
+
+```{python}
+#| include: false
+%run -i _ctx/T.py
+reset()
+```
+
+```{python}
+from torch.optim.lr_scheduler import ReduceLROnPlateau
+model = nn.Linear(5, 1)
+opt = torch.optim.Adam(model.parameters(), lr=1e-2)
+scheduler = ReduceLROnPlateau(opt, factor=0.5, patience=5)
+model(torch.randn(8, 5)).sum().backward()
+nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+opt.step()
+scheduler.step(0.25)                 # validation loss
+print('lr =', opt.param_groups[0]['lr'])
+```
+
+```{python}
+#| label: fig-c95
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Tres reglas para reducir la tasa. La primera actúa cuando la validación, constante desde la época 25, deja de mejorar"
+from torch.optim import lr_scheduler as ls
+ax = bp.fig(w=5.5)
+val = np.r_[np.linspace(1, .3, 25), np.full(35, .3)]
+for n, mk in (('ReduceLROnPlateau', lambda o: ls.ReduceLROnPlateau(o, factor=.5, patience=5)), ('StepLR', lambda o: ls.StepLR(o, 15, .5)), ('CosineAnnealingLR', lambda o: ls.CosineAnnealingLR(o, 60))):
+    o = torch.optim.SGD([torch.zeros(1, requires_grad=True)], lr=.01); s = mk(o); h = []
+    for k in range(60):
+        h.append(o.param_groups[0]['lr']); o.step(); s.step(val[k]) if n[0] == 'R' else s.step()
+    ax.plot(h, label=n)
+bp.lab(ax, 'Época (-)', 'Tasa de aprendizaje (-)', legend=True)
+```
+
+El Listado [-@lst-loop] reúne lo anterior en un ciclo completo para la resistencia del concreto. El orden de las cuatro instrucciones centrales (borrar gradientes, calcular la pérdida, derivar y actualizar) es el mismo en cualquier red.
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+```{python}
+#| lst-label: lst-loop
+#| lst-cap: "Ciclo de entrenamiento de una red densa en PyTorch"
+import numpy as np
+import torch
+from sklearn.metrics import r2_score
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from torch import nn
+from torch.utils.data import DataLoader, TensorDataset
+from ml_data import concrete_data
+
+torch.manual_seed(0)
+df = concrete_data()
+X = df[['cement', 'water', 'fly_ash', 'aggregate', 'age']].to_numpy()
+y = df[['strength']].to_numpy()
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, random_state=0)
+X_fit, X_va, y_fit, y_va = train_test_split(X_tr, y_tr, test_size=0.2,
+                                            random_state=0)
+sx, sy = StandardScaler().fit(X_fit), StandardScaler().fit(y_fit)
+
+def tensors(a, b):
+    return (torch.tensor(sx.transform(a), dtype=torch.float32),
+            torch.tensor(sy.transform(b), dtype=torch.float32))
+
+loader = DataLoader(TensorDataset(*tensors(X_fit, y_fit)), batch_size=32,
+                    shuffle=True)
+xv, yv = tensors(X_va, y_va)
+
+model = nn.Sequential(nn.Linear(5, 32), nn.ReLU(),
+                      nn.Linear(32, 32), nn.ReLU(), nn.Linear(32, 1))
+loss_fn = nn.MSELoss()
+opt = torch.optim.AdamW(model.parameters(), lr=3e-3)
+best, wait = np.inf, 0
+for epoch in range(500):
+    model.train()
+    for xb, yb in loader:
+        opt.zero_grad()                    # 1. clear gradients
+        loss = loss_fn(model(xb), yb)      # 2. prediction and loss
+        loss.backward()                    # 3. gradients
+        opt.step()                         # 4. update
+    model.eval()
+    with torch.no_grad():
+        val = loss_fn(model(xv), yv).item()
+    if val < best:                         # keep the best weights
+        best, wait = val, 0
+        weights = {k: v.clone() for k, v in model.state_dict().items()}
+    else:
+        wait += 1
+        if wait == 30:
+            break
+
+model.load_state_dict(weights)
+with torch.no_grad():
+    pred = sy.inverse_transform(model(tensors(X_te, y_te)[0]).numpy())
+print('epochs', epoch + 1, 'R2', r2_score(y_te, pred))
+```
+
+## Keras
+
+### `keras.Sequential`, `layers`, `compile`, `fit` {#cmd-96}
+
+```{.python .sig}
+keras.Sequential(layers=None)
+layers.Dense(units, activation=None)
+layers.Conv1D(filters, kernel_size, strides=1, padding='valid', activation=None)
+layers.LSTM(units, return_sequences=False)
+layers.Dropout(rate)
+model.compile(optimizer='rmsprop', loss=None, metrics=None)
+model.fit(x=None, y=None, batch_size=None, epochs=1, validation_split=0.0, validation_data=None, callbacks=None, verbose='auto')
+model.predict(x)
+```
+
+Definen y entrenan una red sin escribir el ciclo de entrenamiento.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `units, filters` | `int` | Neuronas o filtros |
+| `activation` | `str` | Función de activación |
+| `padding` | `str` | `'valid'` sin relleno, `'same'` conserva la longitud |
+| `return_sequences` | `bool` | Devuelve la salida de todos los instantes |
+| `rate` | `float` | Fracción de neuronas desactivadas |
+| `optimizer` | `str` | `'adam'`, o un objeto con su tasa de aprendizaje |
+| `loss` | `str` | `'mse'`, `'mae'`, `'binary_crossentropy'`, `'sparse_categorical_crossentropy'` |
+| `metrics` | `list` | Métricas de seguimiento |
+| `epochs, batch_size` | `int` | Épocas y tamaño del lote |
+| `validation_split` | `float` | Fracción final de los datos usada para validar, tomada sin mezclar |
+| `callbacks` | `list` | Acciones durante el entrenamiento |
+
+: {.params}
+
+*Aplicación.* Prototipos rápidos. Keras 3 funciona sobre TensorFlow, PyTorch o JAX, y se elige con la variable de entorno `KERAS_BACKEND` antes de importarlo. A diferencia de PyTorch, la última capa sí lleva `softmax` o `sigmoid` con las pérdidas indicadas. En `Conv1D` la entrada tiene la forma (muestras, puntos, canales).
+
+```{python}
+#| include: false
+%run -i _ctx/K.py
+reset()
+```
+
+```{python}
+from sklearn.preprocessing import StandardScaler
+Z = StandardScaler().fit_transform(X_train)
+model = keras.Sequential([layers.Dense(32, activation='relu'),
+                          layers.Dense(32, activation='relu'),
+                          layers.Dense(1)])
+model.compile(optimizer=keras.optimizers.Adam(1e-2), loss='mse',
+              metrics=['mae'])
+hist = model.fit(Z, y_train.to_numpy(), epochs=10, validation_split=0.2,
+                 verbose=0)
+print(hist.history['val_mae'][-1])
+```
+
+```{python}
+#| label: fig-c96
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Historia que devuelve `fit`"
+ax = bp.fig(w=5)
+ax.plot(range(1, 11), hist.history['mae'], 'o-', label='Entrenamiento'); ax.plot(range(1, 11), hist.history['val_mae'], 'o-', label='Validación')
+bp.lab(ax, 'Época (-)', 'Error absoluto medio (MPa)', legend=True)
+```
+
+### `keras.callbacks` {#cmd-97}
+
+```{.python .sig}
+keras.callbacks.EarlyStopping(monitor='val_loss', min_delta=0, patience=0, mode='auto', restore_best_weights=False)
+keras.callbacks.ModelCheckpoint(filepath, monitor='val_loss', save_best_only=False)
+keras.callbacks.ReduceLROnPlateau(monitor='val_loss', factor=0.1, patience=10, min_lr=0.0)
+```
+
+Detienen el entrenamiento, guardan el mejor modelo o reducen la tasa de aprendizaje.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `monitor` | `str` | Métrica que se vigila |
+| `min_delta` | `float` | Mejora mínima |
+| `patience` | `int` | Épocas sin mejora |
+| `restore_best_weights` | `bool` | Recupera los pesos de la mejor época |
+| `filepath` | `str` | Archivo con extensión `.keras` |
+| `save_best_only` | `bool` | Guarda solo si mejora |
+| `factor, min_lr` | `float` | Reducción y tasa mínima |
+
+: {.params}
+
+*Aplicación.* `EarlyStopping` con `restore_best_weights=True` evita elegir a mano el número de épocas.
+
+```{python}
+#| include: false
+%run -i _ctx/K.py
+reset()
+```
+
+```{python}
+stop = keras.callbacks.EarlyStopping(patience=5, restore_best_weights=True)
+model = keras.Sequential([layers.Dense(16, activation='relu'),
+                          layers.Dense(1, activation='sigmoid')])
+model.compile(optimizer='adam', loss='binary_crossentropy')
+model.fit(Xc_train.to_numpy() / 40, yc_train.to_numpy(), epochs=20,
+          validation_split=0.2, callbacks=[stop], verbose=0)
+print('epochs run:', len(model.history.history['loss']))
+```
+
+```{python}
+#| label: fig-c97
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Con `restore_best_weights` se recuperan los pesos de la época con menor pérdida de validación"
+h = model.history.history; ax = bp.fig(w=5)
+n = range(1, len(h['loss']) + 1); ax.plot(n, h['loss'], label='Entrenamiento'); ax.plot(n, h['val_loss'], label='Validación')
+ax.axvline(np.argmin(h['val_loss']) + 1, color='k', ls='--', lw=.9, label='Pesos conservados')
+bp.lab(ax, 'Época (-)', 'Entropía cruzada (-)', legend=True)
+```
+
+::: {.content-visible when-format="html"}
+## Figura interactiva: tasa de aprendizaje
+
+Recorrido del descenso de gradiente en 25 pasos. Con una tasa pequeña no llega al mínimo y con una grande oscila o se aleja.
+
+```{python}
+#| code-fold: true
+#| code-summary: "Código de la figura"
+%run -i _ctx/setup.ipy
+import plotly.graph_objects as go
+J = lambda q: q**2; g = np.linspace(-3, 3, 100); fr = []; L = (.01, .05, .1, .3, .5, .8, .95, 1.02)
+for l in L:
+    q = [-2.5]
+    for _ in range(25): q.append(q[-1] - l * 2 * q[-1])
+    q = np.array(q); fr.append([go.Scatter(x=g, y=J(g), name='Pérdida J(θ) = θ²', line=dict(color='gray')), go.Scatter(x=q, y=J(q), mode='lines+markers', name='Pasos', line=dict(color=R))])
+bp.slider(fr, L, 'Tasa η = ', 2, xaxis=dict(title='Parámetro θ (-)', range=[-4.5, 4.5]), yaxis=dict(title='Pérdida (-)', range=[-.5, 12]))
+```
+:::
+
+::: {.content-visible when-format="html"}
+## Preguntas de repaso
+
+
+::: {.quiz answer="1"}
+**1.** ¿Qué ocurre si se olvida `model.eval()` al predecir?
+
+- `Dropout` sigue activo y el resultado cambia en cada llamada
+- Se borran los pesos
+- No pasa nada
+
+::: {.why}
+`eval()` desactiva `Dropout` y hace que `BatchNorm` use los promedios guardados.
+:::
+:::
+
+::: {.quiz answer="2"}
+**2.** `nn.CrossEntropyLoss` recibe
+
+- Probabilidades con `Softmax`
+- Salidas lineales y el número de la clase
+
+::: {.why}
+La pérdida ya incluye `Softmax`. Aplicarla dos veces entorpece el entrenamiento.
+:::
+:::
+
+::: {.quiz answer="1"}
+**3.** Hay 300 filas en una tabla. ¿Qué se prueba primero?
+
+- Un ensamble de árboles
+- Una red profunda
+
+::: {.why}
+Con tablas pequeñas, los ensambles suelen igualar o superar a las redes con menos ajuste.
+:::
+:::
+:::

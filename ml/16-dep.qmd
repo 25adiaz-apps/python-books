@@ -1,0 +1,141 @@
+# Guardar, cargar y usar el modelo {#sec-dep}
+
+::: {.content-visible when-format="html"}
+[Abrir en Colab](https://colab.research.google.com/github/{{< var repo >}}/blob/main/ml/notebooks/16-dep.ipynb){.btn .btn-outline-primary .btn-sm role="button"}
+:::
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+### `joblib.dump`, `joblib.load` {#cmd-102}
+
+```{.python .sig}
+joblib.dump(value, filename, compress=0, protocol=None)
+joblib.load(filename, mmap_mode=None, ...)
+```
+
+Guardan y recuperan un modelo de scikit-learn, XGBoost o cualquier objeto de Python.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `value` | – | Objeto; conviene guardar el `Pipeline` completo |
+| `filename` | `str` | Archivo |
+| `compress` | `int` | Compresión de 0 a 9 |
+| `mmap_mode` | `str` | Lectura parcial de arreglos grandes |
+
+: {.params}
+
+*Aplicación.* Se debe cargar con la misma versión de la librería con que se guardó, por lo que esta se anota junto al modelo. Cargar un archivo de este tipo ejecuta código; no se abren archivos de origen desconocido.
+
+```{python}
+#| include: false
+%run -i _ctx/R.py
+reset()
+```
+
+```{python}
+import joblib
+import sklearn
+from sklearn.linear_model import Ridge
+model = Ridge().fit(X_train, y_train)
+joblib.dump({'model': model, 'columns': num, 'sklearn': sklearn.__version__},
+            'model.joblib')
+saved = joblib.load('model.joblib')
+print(saved['model'].predict(X_test[saved['columns']])[:3])
+```
+
+```{python}
+#| label: fig-c102
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Del entrenamiento al uso en otro programa"
+bp.flow(['Entrenar', 'joblib.dump', 'model.joblib', 'joblib.load', 'Predecir'], ['modelo y columnas', '', 'archivo', 'misma versión de\nscikit-learn', 'datos nuevos'], colors=['#eef2f8', '#fbf1e6', 'white', '#fbf1e6', '#eaf4ec'])
+```
+
+### `torch.save`, `torch.load`, `torch.onnx.export` {#cmd-103}
+
+```{.python .sig}
+torch.save(model.state_dict(), f)
+model.load_state_dict(torch.load(f, map_location=None, weights_only=None))
+torch.onnx.export(model, args=(), f=None, *, input_names=None, output_names=None, ...)
+keras_model.save(filepath)
+```
+
+Guardan los pesos de una red. ONNX es un formato para usar la red fuera de Python.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `f` | `str` | Archivo |
+| `map_location` | `str` | Dispositivo donde se carga, como `'cpu'` |
+| `weights_only` | `bool` | Desde la versión 2.6 equivale a `True` por defecto, que impide ejecutar código al cargar |
+| `args` | `tuple` | Entrada de ejemplo |
+| `input_names, output_names` | `list` | Nombres de entradas y salidas |
+
+: {.params}
+
+*Aplicación.* Al cargar solo los pesos se define antes la misma arquitectura. También se guardan la media y la desviación usadas para escalar.
+
+```{python}
+#| include: false
+%run -i _ctx/T.py
+reset()
+```
+
+```{python}
+model = nn.Linear(5, 1)
+torch.save(model.state_dict(), 'weights.pt')
+new = nn.Linear(5, 1)
+new.load_state_dict(torch.load('weights.pt', map_location='cpu'))
+new.eval()
+xt = torch.randn(3, 5)
+print(torch.equal(model(xt), new(xt)))
+```
+
+```{python}
+#| label: fig-c103
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Solo se guardan los pesos, por eso la arquitectura se define de nuevo"
+bp.flow(['model', 'state_dict', 'weights.pt', 'new'], ['arquitectura\ny pesos', 'solo pesos', 'archivo', 'misma arquitectura,\npesos cargados'], w=5.8, colors=['#eef2f8', '#fbf1e6', 'white', '#eaf4ec'])
+```
+
+### `joblib.Parallel` {#cmd-104}
+
+```{.python .sig}
+joblib.Parallel(n_jobs=None, *, ...)(joblib.delayed(function)(args) for args in items)
+```
+
+Ejecuta una función en varios procesos.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `n_jobs` | `int` | Número de procesos; $-1$ usa todos |
+| `function` | – | Función que se repite |
+
+: {.params}
+
+*Aplicación.* Extraer variables de miles de registros o correr simulaciones independientes, por ejemplo modelos de elementos finitos para generar datos de entrenamiento.
+
+```{python}
+#| include: false
+%run -i _ctx/R.py
+reset()
+```
+
+```{python}
+from joblib import Parallel, delayed
+def rms(seed):
+    a = np.random.default_rng(seed).normal(size=1000)
+    return np.sqrt(np.mean(a**2))
+print(Parallel(n_jobs=2)(delayed(rms)(i) for i in range(4)))
+```
+
+```{python}
+#| label: fig-c104
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Ejemplo de reparto de las tareas entre dos procesos. El orden de los resultados se conserva"
+bp.branches('Tareas\n0, 1, 2, 3', ['Proceso 1: tareas 0 y 2', 'Proceso 2: tareas 1 y 3'], 'Lista en el\norden original')
+```

@@ -1,0 +1,94 @@
+project:
+  type: book
+  output-dir: ../_site/opensees
+  resources:
+    - plotly.min.js
+    - descargas/*
+
+lang: es
+
+book:
+  title: "Simulación vehículo–puente con OpenSeesPy"
+  subtitle: "Modelado de puentes y vehículos, y procesamiento de señales en Python"
+  author: "Amilcar Diaz Garcia"
+  search: true
+  reader-mode: true
+  page-navigation: true
+  back-to-top-navigation: true
+  sidebar:
+    style: docked
+    tools:
+      - icon: house
+        text: Todos los libros
+        href: ../index.html
+      - icon: file-pdf
+        text: Versión en PDF
+        href: descargas/Libro_vehiculo-puente_OpenSeesPy.pdf
+  chapters:
+    - index.qmd
+    - 01-intro.qmd
+    - 02-flujo.qmd
+    - 03-modelo.qmd
+    - 04-mat.qmd
+    - 05-sec.qmd
+    - 06-ele.qmd
+    - 07-amort.qmd
+    - 08-carga.qmd
+    - 09-veh.qmd
+    - 10-ana.qmd
+    - 11-out.qmd
+    - 12-util.qmd
+    - 13-sig.qmd
+    - 14-ej.qmd
+    - 15-err.qmd
+    - referencias.qmd
+    - 99-indice.qmd
+  appendices:
+    - 16-ops.qmd
+    - 17-sci.qmd
+
+bibliography: references.bib
+link-citations: true
+
+execute:
+  freeze: auto        # stored results are reused until a chapter changes
+  warning: false
+
+crossref:
+  chapters: true
+  lst-title: Listado
+  lst-prefix: Listado
+
+format:
+  live-html:
+    theme:
+      light: cosmo
+      dark: darkly
+    css: book.css
+    include-after-body: book.html
+    toc: true
+    toc-depth: 3
+    number-depth: 2
+    code-copy: true
+    code-overflow: scroll
+    fig-align: center
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    link-external-newwindow: true
+    lightbox: true
+    # Comments at the end of each page (see README):
+    # comments:
+    #   giscus:
+    #     repo: 25adiaz-apps/python-books
+  pdf:
+    documentclass: scrreprt
+    papersize: letter
+    fontsize: 11pt
+    geometry: margin=2.3cm
+    pdf-engine: xelatex
+    toc-depth: 2
+    number-depth: 2
+    code-block-bg: "#f5f6f8"
+    monofont: DejaVu Sans Mono
+    monofontoptions: Scale=0.72
+    include-in-header: header.tex

@@ -1,0 +1,833 @@
+# Manejo de datos con NumPy y pandas {#sec-pd}
+
+::: {.content-visible when-format="html"}
+[Abrir en Colab](https://colab.research.google.com/github/{{< var repo >}}/blob/main/ml/notebooks/03-pd.ipynb){.btn .btn-outline-primary .btn-sm role="button"}
+:::
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+NumPy trabaja con arreglos numéricos y pandas con tablas (`DataFrame`) cuyas columnas tienen nombre y tipo. En la práctica, pandas se usa hasta la preparación de los datos y los modelos reciben el `DataFrame` o su arreglo equivalente.
+
+## Arreglos de NumPy
+
+### `np.array`, `arange`, `linspace`, `zeros` {#cmd-0}
+
+```{.python .sig}
+np.array(object, dtype=None)
+np.arange(start, stop, step)
+np.linspace(start, stop, num=50)
+np.zeros(shape)
+np.ones(shape)
+```
+
+Crean arreglos a partir de una lista, con paso constante, con un número fijo de puntos o llenos de un valor.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `object` | `list` | Lista de valores o lista de filas |
+| `dtype` | `type` | Tipo de los datos, por ejemplo `float` (opcional) |
+| `start, stop, step` | `float` | Inicio, fin (no incluido en `arange`) y paso |
+| `num` | `int` | Número de puntos; el fin sí se incluye en `linspace` |
+| `shape` | `tuple` | Dimensiones, por ejemplo `(100, 3)` |
+
+: {.params}
+
+*Aplicación.* Definir mallas de valores para evaluar un modelo, ejes de gráficas y matrices vacías que se llenan en un ciclo.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+a = np.array([[1.0, 2.0], [3.0, 4.0]])
+grid = np.linspace(200, 500, 100)
+print(a.shape, a.mean(axis=0))
+```
+
+```{python}
+#| label: fig-c0
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Tres formas de crear un arreglo. Cada celda es un elemento"
+bp.matrices([a, np.linspace(0, 1, 5), np.zeros((2, 3))],
+            ['np.array(...)', 'np.linspace(0, 1, 5)', 'np.zeros((2, 3))'])
+```
+
+### `reshape`, `concatenate`, `column_stack`, `newaxis` {#cmd-1}
+
+```{.python .sig}
+a.reshape(shape)
+np.concatenate(arrays, axis=0)
+np.column_stack(arrays)
+a[:, np.newaxis]
+```
+
+Cambian la forma de un arreglo o unen varios.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `shape` | `tuple` | Nueva forma; un valor $-1$ se calcula solo |
+| `arrays` | `list` | Arreglos que se unen |
+| `axis` | `int` | 0 une por filas, 1 por columnas |
+
+: {.params}
+
+*Aplicación.* scikit-learn exige que `X` tenga dos dimensiones. Una sola variable se convierte con `x.reshape(-1, 1)`. Las redes convolucionales piden tres dimensiones: muestras, canales y puntos.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+x = np.arange(6.0)
+X1 = x.reshape(-1, 1)            # one feature, 6 samples
+X2 = np.column_stack([x, x**2])  # two features
+print(x.shape, X1.shape, X2.shape)
+```
+
+```{python}
+#| label: fig-c1
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "El mismo vector como una dimensión, como una columna y como dos columnas"
+bp.matrices([x, X1, X2], ['x: (6,)', 'X1: (6, 1)', 'X2: (6, 2)'])
+```
+
+### Filtros y estadística {#cmd-2}
+
+```{.python .sig}
+a[condition]
+np.where(condition, x, y)
+np.percentile(a, q, axis=None)
+np.isnan(a)
+np.argmax(a, axis=None)
+```
+
+Seleccionan elementos por una condición y calculan estadísticos.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `condition` | `bool` | Arreglo lógico del mismo tamaño |
+| `x, y` | `float` | Valor si la condición se cumple y si no se cumple |
+| `q` | `float` | Percentil entre 0 y 100 |
+| `axis` | `int` | Dirección del cálculo: 0 por columnas, 1 por filas |
+
+: {.params}
+
+*Aplicación.* Convertir una probabilidad en una clase, eliminar valores fuera de rango o calcular intervalos con percentiles.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+p = np.array([0.1, 0.7, 0.4])
+labels = np.where(p > 0.5, 1, 0)
+low, high = np.percentile(df['strength'], [2.5, 97.5])
+print(labels, low.round(1), high.round(1))
+```
+
+```{python}
+#| label: fig-c2
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Distribución de la resistencia. Las líneas son los percentiles 2.5 y 97.5, entre los que queda el 95 % de los datos"
+ax = bp.fig(w=5)
+ax.hist(df['strength'], 30, color=B, alpha=.6)
+for v in (low, high):
+    ax.axvline(v, color=R, ls='--')
+bp.lab(ax, 'Resistencia (MPa)', 'Número de muestras')
+```
+
+### `np.random.default_rng` {#cmd-3}
+
+```{.python .sig}
+rng = np.random.default_rng(seed)
+rng.normal(loc=0.0, scale=1.0, size=None)
+rng.uniform(low=0.0, high=1.0, size=None)
+rng.choice(a, size=None, replace=True, p=None)
+rng.permutation(x)
+```
+
+Genera números aleatorios reproducibles.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `seed` | `int` | Semilla; el mismo valor produce los mismos números |
+| `loc, scale` | `float` | Media y desviación estándar |
+| `low, high` | `float` | Límites de la distribución uniforme |
+| `size` | `tuple` | Cantidad de valores |
+| `a, p` | `list` | Valores posibles y sus probabilidades |
+| `replace` | `bool` | Permite repetir valores |
+
+: {.params}
+
+*Aplicación.* Datos sintéticos, ruido, simulación de Monte Carlo y remuestreo. Fijar la semilla permite repetir un resultado.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+rng = np.random.default_rng(0)
+load = rng.normal(100, 15, size=10000)
+capacity = rng.normal(180, 20, size=10000)
+pf = np.mean(load > capacity)      # failure probability
+print('pf =', pf)
+```
+
+```{python}
+#| label: fig-c3
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Simulación de Monte Carlo. La falla ocurre cuando la carga supera a la capacidad, en la zona donde se cruzan los histogramas"
+ax = bp.fig(w=5.5)
+bins = np.linspace(40, 260, 80)
+ax.hist(load, bins, alpha=.6, label='Carga')
+ax.hist(capacity, bins, alpha=.6, label='Capacidad')
+bp.lab(ax, 'Fuerza (kN)', 'Número de simulaciones', legend=True)
+```
+
+### `np.linalg` {#cmd-4}
+
+```{.python .sig}
+np.linalg.lstsq(a, b)
+np.linalg.solve(a, b)
+np.linalg.inv(a)
+np.linalg.eigh(a)
+np.linalg.svd(a, full_matrices=True)
+np.linalg.norm(x)
+```
+
+Resuelve sistemas lineales, mínimos cuadrados, valores propios y descomposición en valores singulares.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `a` | `list` | Matriz |
+| `b` | `list` | Vector o matriz del lado derecho |
+| `full_matrices` | `bool` | `False` da la forma reducida |
+
+: {.params}
+
+*Aplicación.* Es la base de muchos modelos. La solución de mínimos cuadrados $\boldsymbol\theta=(\mathbf X^T\mathbf X)^{-1}\mathbf X^T\mathbf y$ se calcula mejor con `lstsq` que invirtiendo la matriz, donde $\mathbf y$ es el vector de salidas.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+A = np.column_stack([np.ones(len(df)), df['water']])
+theta, *_ = np.linalg.lstsq(A, df['strength'])
+print('intercept, slope =', theta.round(3))
+```
+
+```{python}
+#| label: fig-c4
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Recta de mínimos cuadrados obtenida con `np.linalg.lstsq`"
+ax = bp.fig(w=5)
+ax.scatter(df['water'], df['strength'], s=6, alpha=.5)
+g = np.array([140, 220])
+ax.plot(g, theta[0] + theta[1] * g, color=R)
+bp.lab(ax, 'Agua (kg/m³)', 'Resistencia (MPa)')
+```
+
+## Lectura y revisión de tablas
+
+### `pd.read_csv`, `read_excel` {#cmd-5}
+
+```{.python .sig}
+pd.read_csv(filepath_or_buffer, *, sep=',', header='infer', names=None, index_col=None, usecols=None, dtype=None, skiprows=None, nrows=None, na_values=None, parse_dates=None, decimal='.', encoding=None, ...)
+pd.read_excel(io, sheet_name=0, *, header=0, usecols=None, skiprows=None, ...)
+```
+
+Leen un archivo de texto o de Excel y devuelven un `DataFrame`.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `filepath_or_buffer, io` | `str` | Ruta o dirección del archivo |
+| `sep` | `str` | Separador, por ejemplo `';'` |
+| `header` | `int` | Fila con los nombres de las columnas; `None` si no hay |
+| `names` | `list` | Nombres de las columnas |
+| `index_col` | `str` | Columna que se usa como índice |
+| `usecols` | `list` | Columnas que se leen |
+| `dtype` | `dict` | Tipo de cada columna |
+| `skiprows, nrows` | `int` | Filas que se omiten y número de filas que se leen |
+| `na_values` | `list` | Textos que indican dato faltante, como `-999` |
+| `parse_dates` | `list` | Columnas que contienen fechas |
+| `decimal` | `str` | Símbolo decimal |
+| `encoding` | `str` | Codificación del archivo, por ejemplo `'utf-8'` |
+| `sheet_name` | `str` | Hoja de Excel; `None` lee todas |
+
+: {.params}
+
+*Aplicación.* Registros de sensores, ensayos de laboratorio, aforos y presupuestos. Los registradores suelen escribir encabezados de varias líneas, que se omiten con `skiprows`.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+df.to_csv('concrete.csv', index=False)
+data = pd.read_csv('concrete.csv', usecols=['cement', 'water', 'strength'])
+print(data.head())
+```
+
+```{python}
+#| label: fig-c5
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Del archivo a la tabla de pandas"
+bp.flow(['Archivo\n.csv o .xlsx', 'read_csv\nread_excel', 'DataFrame'],
+        ['texto con separadores', 'sep, decimal, usecols', 'columnas con nombre y tipo'], w=5.5)
+```
+
+### `head`, `info`, `describe`, `value_counts` {#cmd-6}
+
+```{.python .sig}
+df.head(n=5)
+df.info()
+df.describe(percentiles=None, include=None, exclude=None)
+df[col].value_counts(normalize=False)
+df.isna().sum()
+df.shape
+```
+
+Muestran las primeras filas, los tipos, un resumen estadístico, la frecuencia de cada categoría y los datos faltantes.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `n` | `int` | Número de filas |
+| `percentiles` | `list` | Percentiles del resumen |
+| `include` | `str` | `'all'` incluye columnas de texto |
+| `normalize` | `bool` | Da proporciones en lugar de conteos |
+
+: {.params}
+
+*Aplicación.* Es la primera revisión de cualquier conjunto. Permite detectar unidades mezcladas, valores imposibles, como una resistencia negativa, y clases con pocos casos.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+df.info()
+print(df.describe().round(1))
+print(df['curing'].value_counts(normalize=True))
+print(df.isna().sum())
+```
+
+```{python}
+#| label: fig-c6
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Los valores que entrega `describe` para la resistencia, sobre su diagrama de caja"
+d = df['strength'].describe()
+ax = bp.fig(w=5.5, h=1.9)
+ax.boxplot(df['strength'], vert=False, widths=.5)
+for k in ('min', '25%', '50%', '75%', 'max'):
+    ax.annotate(k, (d[k], 1.28), (d[k], 1.45), ha='center', fontsize=8,
+                arrowprops=dict(arrowstyle='-', lw=.6))
+ax.set_yticks([]); ax.set_ylim(.6, 1.65)
+bp.lab(ax, 'Resistencia (MPa)', '')
+```
+
+### `loc`, `iloc`, `query` {#cmd-7}
+
+```{.python .sig}
+df.loc[rows, columns]
+df.iloc[rows, columns]
+df.query(expr)
+df[condition]
+```
+
+Seleccionan filas y columnas por nombre, por posición o por una condición.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `rows` | – | Etiquetas, posiciones o condición lógica |
+| `columns` | – | Nombres o posiciones de columnas |
+| `expr` | `str` | Condición escrita como texto |
+
+: {.params}
+
+*Aplicación.* Separar subconjuntos, por ejemplo las mezclas a 28 días. En pandas 3 una selección se comporta siempre como copia; para modificar la tabla original se escribe directamente sobre ella con `loc`.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+d28 = df.loc[df['age'] == 28, ['cement', 'strength']]
+high = df.query('age >= 28 and strength > 60')
+df.loc[df['water'] < 0, 'water'] = np.nan
+print(len(d28), 'mixes at 28 days;', len(high), 'above 60 MPa')
+```
+
+```{python}
+#| label: fig-c7
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Filas que cumplen la condición `age >= 28 and strength > 60`"
+ax = bp.fig(w=5)
+ax.scatter(df['age'], df['strength'], s=8, color='0.7', label='Todas')
+ax.scatter(high['age'], high['strength'], s=9, color=R, label='Seleccionadas')
+bp.lab(ax, 'Edad (días)', 'Resistencia (MPa)', legend=True)
+```
+
+### `drop`, `rename`, `sort_values`, `astype`, `assign` {#cmd-8}
+
+```{.python .sig}
+df.drop(columns=None, index=None)
+df.rename(columns=None)
+df.sort_values(by, *, axis=0, ascending=True, ...)
+df.astype(dtype)
+df.assign(**kwargs)
+```
+
+Eliminan, renombran, ordenan, cambian de tipo o crean columnas.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `columns` | `list` | Columnas que se eliminan; en `rename`, un diccionario con el nombre anterior y el nuevo |
+| `index` | `list` | Filas que se eliminan |
+| `by` | `str` | Columna por la que se ordena |
+| `ascending` | `bool` | Orden creciente |
+| `dtype` | `dict` | Tipo de cada columna, por ejemplo `'float'` o `'category'` |
+
+: {.params}
+
+*Aplicación.* Crear variables con sentido físico, como la relación agua–cemento. Una variable bien elegida suele mejorar más el resultado que un modelo más complejo.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+df2 = df.assign(w_c=df['water'] / df['cement'])
+df2 = df2.astype({'curing': 'category'})
+df2 = df2.sort_values('w_c').drop(columns='aggregate')
+print(df2[['curing', 'w_c', 'strength']].head(3))
+```
+
+```{python}
+#| label: fig-c8
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "La variable nueva ordena los datos: a mayor relación agua-cemento, menor resistencia"
+ax = bp.fig(w=5)
+c = ax.scatter(df2['w_c'], df2['strength'], s=8, c=df2['age'], cmap='viridis')
+plt.colorbar(c, label='Edad (días)')
+bp.lab(ax, 'Relación agua-cemento (-)', 'Resistencia (MPa)')
+```
+
+## Limpieza
+
+### `dropna`, `fillna`, `interpolate`, `drop_duplicates` {#cmd-9}
+
+```{.python .sig}
+df.dropna(*, axis=0, how='any', thresh=None, subset=None, ...)
+df.fillna(value, *, axis=None, inplace=False, limit=None)
+df.interpolate(method='linear', *, axis=0, limit=None, limit_direction=None, ...)
+df.drop_duplicates(subset=None, *, keep='first', ...)
+```
+
+Eliminan o completan datos faltantes, y eliminan filas repetidas.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `axis` | `int` | 0 filas, 1 columnas |
+| `how` | `str` | `'any'` elimina si falta algún valor; `'all'`, si faltan todos |
+| `thresh` | `int` | Mínimo de valores presentes para conservar la fila; no se combina con `how` |
+| `subset` | `list` | Columnas que se revisan |
+| `value` | `float` | Valor de reemplazo |
+| `limit` | `int` | Máximo de datos seguidos que se completan |
+| `method` | `str` | `'linear'`, `'time'`, `'nearest'`, `'spline'`, entre otros |
+| `limit_direction` | `str` | `'forward'`, `'backward'` o `'both'` |
+| `keep` | `str` | Repetición que se conserva: `'first'`, `'last'` o `False` |
+
+: {.params}
+
+*Aplicación.* `interpolate` conviene en registros continuos con huecos cortos, como temperatura o nivel de un río. Para tablas de un modelo es preferible `SimpleImputer`, que aprende los valores solo de los datos de entrenamiento.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+s = pd.Series([1.0, np.nan, 3.0, np.nan, np.nan, 6.0])
+print(s.interpolate(limit=1).tolist())
+clean = df.dropna(subset=['strength']).drop_duplicates()
+print(len(df), 'rows before,', len(clean), 'after')
+```
+
+```{python}
+#| label: fig-c9
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Datos faltantes completados por interpolación. Con `limit=1` solo se llena un hueco seguido"
+ax = bp.fig(w=5, h=2.4)
+ax.plot(s.interpolate(), 'o--', color='0.6', mfc='w', label='interpolate()')
+ax.plot(s.interpolate(limit=1), 's', color=O, ms=8, mfc='none', label='interpolate(limit=1)')
+ax.plot(s, 'o', color=B, label='Medido')
+bp.lab(ax, 'Posición (-)', 'Valor (-)', legend=True)
+```
+
+### `quantile`, `clip`, `between` {#cmd-10}
+
+```{.python .sig}
+s.quantile(q=0.5)
+s.clip(lower=None, upper=None)
+s.between(left, right)
+```
+
+Calculan cuantiles, limitan valores y verifican un intervalo.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `q` | `float` | Cuantil entre 0 y 1 |
+| `lower, upper` | `float` | Límites |
+| `left, right` | `float` | Extremos del intervalo |
+
+: {.params}
+
+*Aplicación.* Detectar valores atípicos con la regla del rango intercuartílico: se marcan los que están fuera de $[Q_1-1.5\,R,\;Q_3+1.5\,R]$, donde $Q_1$ y $Q_3$ son los cuartiles y $R=Q_3-Q_1$. Un valor atípico se elimina solo si hay una razón, como un error de medición.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+q1, q3 = df['strength'].quantile([0.25, 0.75])
+iqr = q3 - q1
+ok = df['strength'].between(q1 - 1.5 * iqr, q3 + 1.5 * iqr)
+print((~ok).sum(), 'possible outliers')
+```
+
+```{python}
+#| label: fig-c10
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Límites de la regla del rango intercuartílico (líneas rojas). Lo que queda fuera es un posible valor atípico"
+lo, hi = q1 - 1.5 * iqr, q3 + 1.5 * iqr
+ax = bp.fig(w=5.5, h=2.4)
+ax.hist(df['strength'], 40, color=B, alpha=.6)
+ax.axvspan(q1, q3, color=G, alpha=.18, label='Rango intercuartílico')
+for v in (lo, hi):
+    ax.axvline(v, color=R, ls='--')
+bp.lab(ax, 'Resistencia (MPa)', 'Número de muestras', legend=True)
+```
+
+## Combinación y resumen
+
+### `groupby`, `agg`, `pivot_table` {#cmd-11}
+
+```{.python .sig}
+df.groupby(by=None, level=None, *, as_index=True, sort=True, ...)
+df.groupby(by).agg(func)
+df.pivot_table(values=None, index=None, columns=None, aggfunc='mean', ...)
+```
+
+Agrupan filas y calculan un resumen por grupo.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `by` | `list` | Columnas que definen los grupos |
+| `as_index` | `bool` | `False` deja los grupos como columnas |
+| `func` | `dict` | Funciones por columna: `'mean'`, `'std'`, `'max'`, `'count'` o una propia |
+| `values` | `str` | Columna que se resume |
+| `index, columns` | `str` | Columnas que forman filas y columnas de la tabla |
+| `aggfunc` | `str` | Función de resumen |
+
+: {.params}
+
+*Aplicación.* Resistencia media por edad y curado, volumen vehicular por hora y carril, o estadísticos de cada ensayo antes de entrenar.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+summary = df.groupby('curing')['strength'].agg(['mean', 'std', 'count'])
+table = df.pivot_table(values='strength', index='age', columns='curing')
+print(summary.round(1))
+print(table.round(1))
+```
+
+```{python}
+#| label: fig-c11
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "La tabla dinámica anterior, en forma de gráfica"
+ax = bp.fig(w=5)
+names = {'air': 'Aire', 'moist': 'Húmedo', 'steam': 'Vapor'}
+for c in table:
+    ax.plot(table.index, table[c], 'o-', ms=4, label=names[c])
+bp.lab(ax, 'Edad (días)', 'Resistencia media (MPa)', legend=True)
+```
+
+### `merge`, `concat`, `merge_asof` {#cmd-12}
+
+```{.python .sig}
+df.merge(right, how='inner', on=None, left_on=None, right_on=None, ...)
+pd.concat(objs, *, axis=0, join='outer', ignore_index=False, ...)
+pd.merge_asof(left, right, on=None, by=None, tolerance=None, direction='backward', ...)
+```
+
+Unen tablas por una clave común, las apilan o las unen por el valor más cercano.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `right` | `DataFrame` | Tabla que se une |
+| `how` | `str` | `'inner'`, `'left'`, `'right'` u `'outer'` |
+| `on, left_on, right_on` | `str` | Columnas clave |
+| `objs` | `list` | Tablas que se apilan |
+| `join` | `str` | `'outer'` conserva todas las columnas; `'inner'`, las comunes |
+| `ignore_index` | `bool` | Vuelve a numerar las filas |
+| `by` | `str` | Clave exacta adicional |
+| `tolerance` | – | Diferencia máxima admitida |
+| `direction` | `str` | `'backward'`, `'forward'` o `'nearest'` |
+
+: {.params}
+
+*Aplicación.* `merge_asof` une sensores que registran en instantes distintos, como vibración cada 10 minutos y temperatura cada hora. Las dos tablas deben estar ordenadas por la columna `on`.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+a = pd.DataFrame({'time': pd.date_range('2026-01-01', periods=6, freq='10min'),
+                  'freq': [3.9, 3.9, 3.8, 3.9, 3.9, 3.8]})
+b = pd.DataFrame({'time': pd.date_range('2026-01-01', periods=2, freq='1h'),
+                  'temp': [4.0, 5.5]})
+both = pd.merge_asof(a, b, on='time', direction='nearest')
+print(both)
+```
+
+```{python}
+#| label: fig-c12
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "A cada medición de frecuencia se le asigna la temperatura más cercana en el tiempo"
+ax = bp.fig(w=6, h=2.2)
+m = lambda s: (s - a['time'][0]).dt.total_seconds() / 60
+ax.plot(m(a['time']), [1] * 6, 'o', color=B)
+ax.plot(m(b['time']), [0] * 2, 's', color=R)
+for i in range(6):
+    j = np.argmin(np.abs(m(b['time']) - m(a['time'])[i]))
+    ax.annotate('', (m(a['time'])[i], .93), (m(b['time'])[j], .07),
+                arrowprops=dict(arrowstyle='->', color='0.5'))
+ax.set_yticks([0, 1], ['Temperatura', 'Frecuencia']); ax.set_ylim(-.3, 1.3)
+bp.lab(ax, 'Tiempo (min)', '')
+```
+
+### `pd.cut`, `qcut`, `get_dummies`, `map`, `apply` {#cmd-13}
+
+```{.python .sig}
+pd.cut(x, bins, right=True, labels=None, ...)
+pd.qcut(x, q, labels=None, ...)
+pd.get_dummies(data, columns=None, drop_first=False, dtype=None, ...)
+s.map(func)
+df.apply(func, axis=0, ...)
+```
+
+Convierten una variable continua en intervalos, una categoría en columnas de ceros y unos, y aplican funciones.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `x` | `list` | Valores |
+| `bins` | `list` | Límites de los intervalos |
+| `labels` | `list` | Nombres de los intervalos |
+| `q` | `int` | Número de grupos con igual cantidad de datos |
+| `data` | `DataFrame` | Tabla |
+| `columns` | `list` | Columnas categóricas |
+| `drop_first` | `bool` | Elimina la primera categoría de cada variable |
+| `func` | – | Función o diccionario |
+| `axis` | `int` | 0 aplica por columna, 1 por fila |
+
+: {.params}
+
+*Aplicación.* Definir clases de condición a partir de un índice, por ejemplo bueno, regular y malo. En un modelo se prefiere `OneHotEncoder` sobre `get_dummies`, porque recuerda las categorías vistas en el entrenamiento.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+classes = pd.cut(df['strength'], [-np.inf, 21, 35, np.inf],
+                 labels=['low', 'medium', 'high'])
+dummies = pd.get_dummies(df, columns=['curing'], dtype=int)
+print(classes.value_counts())
+print(dummies.filter(like='curing').head(3))
+```
+
+```{python}
+#| label: fig-c13
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Una variable continua dividida en tres clases con `pd.cut`"
+ax = bp.fig(w=5.5)
+bins = np.arange(0, 100, 2)
+for c, col, n in zip(['low', 'medium', 'high'], [R, O, G], ['Baja', 'Media', 'Alta']):
+    ax.hist(df['strength'][classes == c], bins, color=col, alpha=.7, label=n)
+for v in (21, 35):
+    ax.axvline(v, color='k', ls='--', lw=.9)
+bp.lab(ax, 'Resistencia (MPa)', 'Número de muestras', legend=True)
+```
+
+## Fechas
+
+### `pd.to_datetime`, `resample`, `rolling`, `shift` {#cmd-14}
+
+```{.python .sig}
+pd.to_datetime(arg, errors='raise', dayfirst=False, utc=False, format=None, unit=None, ...)
+df.resample(rule, closed=None, label=None, on=None, ...)
+df.rolling(window, min_periods=None, center=False, ...)
+df.shift(periods=1, freq=None, ...)
+```
+
+Convierten texto en fechas, cambian la frecuencia de un registro, calculan estadísticos móviles y desplazan los datos.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `arg` | `str` | Fechas en texto o número |
+| `errors` | `str` | `'coerce'` convierte lo inválido en dato faltante |
+| `dayfirst` | `bool` | El día va antes del mes |
+| `format` | `str` | Formato, por ejemplo `'%d/%m/%Y %H:%M'` |
+| `unit` | `str` | Unidad si es un número: `'s'`, `'ms'` |
+| `rule` | `str` | Nueva frecuencia: `'1h'`, `'D'`, `'ME'` (fin de mes) |
+| `closed, label` | `str` | Extremo incluido y extremo que da nombre al intervalo |
+| `window` | `int` | Muestras de la ventana, o duración como `'7D'` |
+| `min_periods` | `int` | Mínimo de datos para calcular |
+| `center` | `bool` | Centra la ventana |
+| `periods` | `int` | Posiciones que se desplaza |
+
+: {.params}
+
+*Aplicación.* Pasar mediciones de minutos a promedios horarios y crear valores rezagados para pronóstico. Con `center=True` la ventana usa datos futuros, por lo que no debe usarse como entrada de un pronóstico.
+
+```{python}
+#| include: false
+%run -i _ctx/N.py
+reset()
+```
+
+```{python}
+idx = pd.date_range('2026-01-01', periods=1440, freq='min')
+temp = pd.Series(5 + np.sin(np.arange(1440) / 200), index=idx)
+hourly = temp.resample('1h').mean()
+moving = hourly.rolling(3).mean()
+lag1 = hourly.shift(1)
+print(hourly.head(3).round(2))
+```
+
+```{python}
+#| label: fig-c14
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Cambio de frecuencia y media móvil. La media móvil se retrasa porque solo usa valores pasados"
+ax = bp.fig(w=6)
+h = lambda s: (s.index - idx[0]).total_seconds() / 3600
+ax.plot(h(temp), temp, color='0.7', label='Cada minuto')
+ax.plot(h(hourly) + .5, hourly, 'o', ms=4, label='Media horaria')
+ax.plot(h(moving) + .5, moving, '--', color=G, label='Media móvil de 3 h')
+bp.lab(ax, 'Tiempo (h)', 'Temperatura (°C)', legend=True)
+```
+
+::: {.content-visible when-format="html"}
+## Práctica en el navegador
+
+El siguiente bloque se puede editar y ejecutar aquí mismo. Cambie la condición para contar las muestras de 28 días con resistencia mayor que 30 MPa.
+
+```{pyodide}
+#| autorun: false
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(0)
+df = pd.DataFrame({'age': rng.choice([7, 28, 90], 200),
+                   'strength': rng.normal(35, 8, 200)})
+print(df.groupby('age')['strength'].mean().round(1))
+print(len(df.query('age == 28')))
+```
+
+::: {.callout-tip collapse="true" title="Solución"}
+```python
+print(len(df.query('age == 28 and strength > 30')))
+```
+:::
+:::
+
+::: {.content-visible when-format="html"}
+## Preguntas de repaso
+
+
+::: {.quiz answer="3"}
+**1.** ¿Qué forma tiene `x.reshape(-1, 1)` si `x` tiene 6 elementos?
+
+- (6,)
+- (1, 6)
+- (6, 1)
+
+::: {.why}
+El valor −1 se calcula solo: seis filas y una columna, que es la forma que espera scikit-learn para una sola variable.
+:::
+:::
+
+::: {.quiz answer="2"}
+**2.** Se quiere asignar a cada medición de frecuencia la temperatura más cercana en el tiempo. ¿Qué función se usa?
+
+- `pd.concat`
+- `pd.merge_asof`
+- `df.groupby`
+
+::: {.why}
+`merge_asof` une por el valor más cercano, sin exigir que los instantes coincidan.
+:::
+:::
+
+::: {.quiz answer="1"}
+**3.** Una media móvil con `center=True` se usa como entrada de un pronóstico. ¿Qué problema tiene?
+
+- Usa valores futuros
+- Pierde la media
+- Cambia las unidades
+
+::: {.why}
+La ventana centrada incluye datos posteriores al instante que se pronostica.
+:::
+:::
+:::

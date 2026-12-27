@@ -1,0 +1,502 @@
+# Vehículo e interacción vehículo–puente {#sec-veh}
+
+::: {.content-visible when-format="html"}
+[Abrir en Colab](https://colab.research.google.com/github/{{< var repo >}}/blob/main/opensees/notebooks/09-veh.ipynb){.btn .btn-outline-primary .btn-sm role="button"}
+:::
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+OpenSees no tiene un comando que represente un vehículo en movimiento. El vehículo se construye con nodos con masa y resortes, y el acoplamiento con el puente se programa en Python. Esta sección define las ecuaciones, los comandos que intervienen y dos esquemas de acoplamiento verificados.
+
+## Modelos de vehículo
+
+El modelo de cuarto de vehículo (Figura [-@fig-veh]a) tiene dos masas. Sean $m_s$ la masa de la carrocería (kg), $m_u$ la masa del eje (kg), $k_s$ la rigidez de la suspensión (N/m), $c_s$ su amortiguador (N s/m) y $k_t$ la rigidez de la llanta (N/m). Sean además $z_s(t)$ y $z_u(t)$ los desplazamientos verticales de la carrocería y del eje, medidos desde el equilibrio estático y positivos hacia arriba, y $y_c(t)$ el desplazamiento de la base de la llanta. El equilibrio de cada masa es
+
+
+$$
+\begin{aligned}m_s\ddot z_s + c_s(\dot z_s-\dot z_u)+k_s(z_s-z_u)&=0,\\
+m_u\ddot z_u - c_s(\dot z_s-\dot z_u)-k_s(z_s-z_u)+k_t(z_u-y_c)&=0.\end{aligned}
+$$ {#eq-ms}
+
+
+La masa $m_s$ representa la carrocería, de modo que $\ddot z_s$ es la aceleración vertical que mide un teléfono fijo dentro del vehículo.
+
+El modelo de medio vehículo (Figura [-@fig-veh]b) agrega el cabeceo. La carrocería tiene masa $m_s$ e inercia rotacional $J_s$ (kg m$^2$), y se apoya en dos suspensiones a distancias $a_1$ y $a_2$ del centro de masa. Un sensor a una distancia $d$ del centro de masa mide $\ddot z_s+d\,\ddot\theta_s$, donde $\theta_s$ es el giro de la carrocería, por lo que la posición del teléfono influye en la señal.
+
+![Modelos de vehículo: (a) cuarto de vehículo y (b) medio vehículo.](fig/vehiculos.svg){#fig-veh width=100% .figpaper}
+
+## Punto de contacto
+
+Sean $w(x,t)$ la deflexión del puente en la posición $x$ y el instante $t$, $r(x)$ el perfil de rugosidad y $v$ la velocidad del vehículo, supuesta constante. La posición de la rueda es $x=vt$ y el desplazamiento del punto de contacto es
+
+
+$$
+y_c(t)=w(vt,t)+r(vt).
+$$ {#eq-yc}
+
+
+La fuerza de contacto $F_c$, positiva cuando comprime el puente, suma el peso $W=(m_s+m_u)g$ y la parte dinámica de la llanta:
+
+
+$$
+F_c(t)=W-k_t\,[z_u(t)-y_c(t)],
+$$ {#eq-fc}
+
+
+donde $g$ es la aceleración de la gravedad.
+
+La aceleración del punto de contacto es la derivada total de $y_c$ respecto al tiempo. Para la parte del puente,
+
+
+$$
+\frac{d^2w}{dt^2}=\frac{\partial^2 w}{\partial t^2}+2v\frac{\partial^2 w}{\partial x\,\partial t}+v^2\frac{\partial^2 w}{\partial x^2}.
+$$ {#eq-mat}
+
+
+El primer término es el que da `nodeAccel` en un nodo fijo. Por ello, tomar la aceleración del nodo más cercano a la rueda no equivale a la aceleración del punto de contacto; se debe calcular $w(vt,t)$ en cada paso y derivar esa señal. El uso de la respuesta del punto de contacto para la identificación modal de puentes se propuso en [@contact].
+
+## Posición de la rueda dentro de un elemento
+
+La rueda casi nunca coincide con un nodo. Sea $\ell$ la longitud del elemento y $s$ la posición de la rueda dentro de él, dividida por $\ell$, con $0\le s\le 1$. Las funciones de forma de la viga son
+
+
+$$
+\mathbf N(s)=\left[\,1-3s^2+2s^3,\;\; \ell(s-2s^2+s^3),\;\; 3s^2-2s^3,\;\; \ell(s^3-s^2)\,\right].
+$$ {#eq-herm}
+
+
+Si $\mathbf u_e$ contiene la deflexión y el giro de los dos nodos del elemento, la deflexión bajo la rueda es $w=\mathbf N\,\mathbf u_e$, y las fuerzas y momentos nodales equivalentes a la fuerza de contacto son $-F_c\,\mathbf N^{T}$.
+
+## Rugosidad del pavimento
+
+La norma ISO 8608 describe la rugosidad con una densidad espectral de potencia que depende de la frecuencia espacial $n$ (ciclos/m):
+
+
+$$
+G_d(n)=G_d(n_0)\left(\frac{n}{n_0}\right)^{-2},
+$$ {#eq-iso}
+
+
+donde $n_0=0.1$ ciclos/m es la frecuencia de referencia y $G_d(n_0)$ depende de la clase de pavimento. Las medias geométricas son $16\times10^{-6}$ m$^3$ para la clase A, $64\times10^{-6}$ para la B y $256\times10^{-6}$ para la C [@iso_val]. Un perfil artificial se obtiene sumando $N$ armónicos con fase aleatoria $\varphi_k$, uniforme entre 0 y $2\pi$:
+
+
+$$
+r(x)=\sum_{k=1}^{N}\sqrt{2\,G_d(n_k)\,\Delta n}\;\cos(2\pi n_k x+\varphi_k),
+$$ {#eq-prof}
+
+
+donde $n_k$ es la frecuencia espacial del armónico $k$ y $\Delta n$ la separación entre frecuencias.
+
+La norma también tabula la densidad en función de la frecuencia angular espacial $\Omega=2\pi n$, con referencia $\Omega_0=1$ rad/m, y en ese caso los valores son distintos: aproximadamente $1\times10^{-6}$ m$^3$ para la clase A. Antes de usar un valor de la literatura se debe verificar a cuál de las dos referencias corresponde.
+
+## Comandos que forman el vehículo
+
+| Comando | Función en el modelo |
+|----------------------------------|------------------------------------------------------------------|
+| `node` | Crea los nodos de la carrocería, del eje y del punto de contacto en la misma coordenada |
+| `fix` | Deja libre solo el movimiento vertical |
+| `mass` | Asigna $m_s$ y $m_u$; en medio vehículo, también $J_s$ en el GDL de giro |
+| `uniaxialMaterial('Elastic', tag, k, c)` | Define la suspensión y la llanta con su rigidez y su amortiguador |
+| `element('zeroLength', ...)` | Conecta contacto–eje y eje–carrocería |
+| `rigidLink('beam', ...)` | Une el centro de masa con los apoyos de la suspensión en medio vehículo |
+| `sp` o `imposedMotion` | Impone $y_c(t)$ en la base de la llanta |
+| `load` o `eleLoad` | Aplica $F_c(t)$ sobre el puente |
+| `remove` | Quita el patrón del paso anterior |
+| `nodeDisp`, `nodeAccel` | Leen la respuesta del eje, de la carrocería y del puente |
+
+: Comandos de OpenSeesPy para el vehículo y su acoplamiento {#tbl-veh}
+
+El Listado [-@lst-half] crea un medio vehículo de cuatro GDL y verifica sus frecuencias con `eigen`.
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+```{python}
+#| lst-label: lst-half
+#| lst-cap: "Medio vehículo en OpenSeesPy"
+import numpy as np
+import openseespy.opensees as ops
+
+ms, Js = 1600.0, 2500.0           # body mass and pitch inertia
+mu1, mu2 = 100.0, 120.0           # axle masses
+ks1, cs1, ks2, cs2 = 40e3, 2e3, 45e3, 2.2e3
+kt1 = kt2 = 350e3
+a1, a2 = 1.2, 1.5                 # distance from mass center to axles
+
+ops.wipe()
+ops.model('basic', '-ndm', 2, '-ndf', 3)
+ops.node(1, 0.0, 0.0)             # body mass center
+ops.node(2, a1, 0.0)              # front suspension mount
+ops.node(3, -a2, 0.0)             # rear suspension mount
+ops.node(4, a1, 0.0)              # front axle
+ops.node(5, -a2, 0.0)             # rear axle
+ops.node(6, a1, 0.0)              # front contact
+ops.node(7, -a2, 0.0)             # rear contact
+ops.fix(1, 1, 0, 0)               # heave and pitch are free
+ops.fix(4, 1, 0, 1)
+ops.fix(5, 1, 0, 1)
+ops.fix(6, 1, 1, 1)               # replace by sp or imposedMotion
+ops.fix(7, 1, 1, 1)
+ops.mass(1, 0.0, ms, Js)
+ops.mass(4, 0.0, mu1, 0.0)
+ops.mass(5, 0.0, mu2, 0.0)
+ops.rigidLink('beam', 1, 2)
+ops.rigidLink('beam', 1, 3)
+for tag, k, c in ((1, ks1, cs1), (2, ks2, cs2), (3, kt1, 0.0), (4, kt2, 0.0)):
+    ops.uniaxialMaterial('Elastic', tag, k, c)
+ops.element('zeroLength', 1, 4, 2, '-mat', 1, '-dir', 2)
+ops.element('zeroLength', 2, 5, 3, '-mat', 2, '-dir', 2)
+ops.element('zeroLength', 3, 6, 4, '-mat', 3, '-dir', 2)
+ops.element('zeroLength', 4, 7, 5, '-mat', 4, '-dir', 2)
+
+ops.constraints('Transformation')
+lam = np.array(ops.eigen('-fullGenLapack', 4))
+print(np.sqrt(lam) / (2 * np.pi))          # Hz
+```
+
+```{python}
+#| label: fig-ex_half-py
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Frecuencias del medio vehículo. Los dos primeros modos son de la carrocería y los otros dos de los ejes"
+ax = bp.fig(w=5, h=2.3); ax.bar(range(1, 5), np.sqrt(lam) / 2 / np.pi, width=.5); ax.set_xticks(range(1, 5)); bp.lab(ax, 'Modo (-)', 'Frecuencia (Hz)')
+```
+
+## Esquemas de acoplamiento
+
+El puente y el vehículo se afectan mutuamente: la deflexión mueve la rueda y la rueda carga el puente. Hay tres formas de resolverlo.
+
+
+
+1. *Fuerza móvil sin interacción.* Se aplica $F_c=W$ constante. Es suficiente para la respuesta del puente cuando el vehículo es mucho más liviano, pero no da la respuesta del vehículo.
+2. *Acoplamiento escalonado.* El puente y el vehículo están en el mismo modelo. En cada paso de tiempo se intercambian la deflexión y la fuerza de contacto, extrapoladas a partir de los pasos anteriores (Figura [-@fig-acop]). Requiere una sola pasada.
+3. *Acoplamiento iterativo.* Se resuelven por separado el vehículo y el puente para todo el cruce, y se repite hasta que la deflexión en el punto de contacto deja de cambiar. No introduce desfase, pero cuesta varias pasadas.
+
+
+
+Una variante iterativa dentro de cada paso de tiempo, también con OpenSees y Python, es la de Talebi-Kalaleh y Mei [@talebi], que tiene código abierto.
+
+![Acoplamiento escalonado en un paso de tiempo.](fig/acople.svg){#fig-acop width=92% .figpaper}
+
+El Listado [-@lst-lib] contiene los datos y las funciones comunes; el Listado [-@lst-stag], el acoplamiento escalonado, y el Listado [-@lst-iter], el iterativo. Los datos del puente y del vehículo son valores supuestos para el ejemplo; la primera frecuencia del puente resulta de 2.08 Hz.
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+```{python}
+#| lst-label: lst-lib
+#| lst-cap: "Datos y funciones comunes (vbi_lib.py)"
+import numpy as np
+import openseespy.opensees as ops
+
+# Bridge data (N, m, kg, s)
+L, E, I, A, m = 25.0, 27.5e9, 0.12, 2.0, 4800.0
+n_el = 50
+dx = L / n_el
+xi_b = 0.01                       # bridge damping ratio
+# Quarter-car data
+ms, mu = 1000.0, 150.0            # body and axle mass
+ks, cs = 60e3, 1500.0             # suspension
+kt = 500e3                        # tire stiffness
+g = 9.81
+v = 10.0                          # vehicle speed
+dt = 0.001
+t = np.arange(0, L / v + dt / 2, dt)
+
+
+def roughness(x, Gd0=16e-6, n_min=0.05, n_max=4.0, N=400, seed=1):
+    """ISO 8608 road profile. Gd0 in m^3 at n0 = 0.1 cycle/m."""
+    rng = np.random.default_rng(seed)
+    n = np.linspace(n_min, n_max, N)
+    dn = n[1] - n[0]
+    amp = np.sqrt(2 * Gd0 * (n / 0.1) ** -2 * dn)
+    phi = rng.uniform(0, 2 * np.pi, N)
+    return (amp * np.cos(2 * np.pi * np.outer(x, n) + phi)).sum(axis=1)
+
+
+def hermite(x):
+    """Element index and beam shape functions at position x."""
+    e = min(int(x / dx), n_el - 1)
+    s = x / dx - e
+    N = np.array([1 - 3*s**2 + 2*s**3, dx*(s - 2*s**2 + s**3),
+                  3*s**2 - 2*s**3, dx*(-s**2 + s**3)])
+    return e, N
+
+
+def build_bridge():
+    ops.wipe()
+    ops.model('basic', '-ndm', 2, '-ndf', 3)
+    for i in range(n_el + 1):
+        ops.node(i + 1, i * dx, 0.0)
+    ops.fix(1, 1, 1, 0)
+    ops.fix(n_el + 1, 0, 1, 0)
+    ops.geomTransf('Linear', 1)
+    for e in range(1, n_el + 1):
+        ops.element('elasticBeamColumn', e, e, e + 1, A, E, I, 1,
+                    '-mass', m, '-cMass')
+
+
+def bridge_damping():
+    w1, w2 = np.sqrt(ops.eigen(2))
+    a0 = 2 * xi_b * w1 * w2 / (w1 + w2)
+    a1 = 2 * xi_b / (w1 + w2)
+    ops.rayleigh(a0, 0.0, a1, 0.0)
+    return w1, w2
+
+
+def transient(tol=1e-10):
+    ops.system('BandGeneral')
+    ops.test('NormDispIncr', tol, 20)
+    ops.algorithm('Newton')
+    ops.integrator('Newmark', 0.5, 0.25)
+    ops.analysis('Transient')
+```
+
+```{python}
+#| label: fig-vbi_lib-py
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Perfil de rugosidad ISO 8608 que se usa en los ejemplos"
+u = np.linspace(0, 25, 1000); ax = bp.fig(w=6, h=2.3); ax.plot(u, roughness(u) * 1e3); bp.lab(ax, 'Posición (m)', 'Altura (mm)')
+```
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+```{python}
+#| lst-label: lst-stag
+#| lst-cap: "Acoplamiento escalonado (ex_stag.py)"
+from vbi_lib import *
+
+def run_staggered(r):
+    """Bridge and vehicle in one domain, coupled step by step."""
+    build_bridge()
+    bridge_damping()
+    body, axle, contact = 1001, 1002, 1003
+    for tag in (body, axle, contact):
+        ops.node(tag, 0.0, 0.0)
+        ops.fix(tag, 1, 0, 1)             # vertical motion only
+    ops.mass(body, 0.0, ms, 0.0)
+    ops.mass(axle, 0.0, mu, 0.0)
+    ops.uniaxialMaterial('Elastic', 1, ks, cs)
+    ops.uniaxialMaterial('Elastic', 2, kt)
+    ops.element('zeroLength', 1001, axle, body, '-mat', 1, '-dir', 2)
+    ops.element('zeroLength', 1002, contact, axle, '-mat', 2, '-dir', 2)
+    ops.constraints('Transformation')
+    ops.numberer('RCM')
+    transient()
+    ops.timeSeries('Constant', 1)
+
+    W = (ms + mu) * g
+    F, w = np.full(len(t), W), np.zeros(len(t))
+    z = np.zeros((len(t), 3))
+    mid = np.zeros(len(t))
+    for k in range(1, len(t)):
+        e, N = hermite(v * t[k])
+        # linear extrapolation of the two exchanged quantities
+        Fp = 2 * F[k-1] - F[k-2] if k > 1 else F[0]
+        wp = 2 * w[k-1] - w[k-2] if k > 1 else 0.0
+        if k > 1:
+            ops.remove('loadPattern', 1)
+        ops.pattern('Plain', 1, 1)
+        ops.load(e + 1, 0.0, *(-Fp * N[:2]).tolist())
+        ops.load(e + 2, 0.0, *(-Fp * N[2:]).tolist())
+        ops.sp(contact, 2, float(wp + r[k]))
+        if ops.analyze(1, dt) != 0:
+            raise RuntimeError(f'No convergence at t = {t[k]:.3f} s')
+        u = np.array(ops.nodeDisp(e + 1)[1:] + ops.nodeDisp(e + 2)[1:])
+        w[k] = N @ u
+        z[k] = (ops.nodeDisp(axle, 2), ops.nodeAccel(axle, 2),
+                ops.nodeAccel(body, 2))
+        F[k] = W - kt * (z[k, 0] - (w[k] + r[k]))
+        mid[k] = ops.nodeDisp(n_el // 2 + 1, 2)
+    return w, z, mid, F
+```
+
+```{python}
+#| label: fig-ex_stag-py
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Resultados del acoplamiento escalonado. La línea de trazos es el peso del vehículo"
+r = roughness(v * t); r = r - r[0]; w, z, mid, F = run_staggered(r); ax = bp.fig(2, h=2.6)
+ax[0].plot(t, mid * 1e3); ax[1].plot(t, F / 1e3, lw=.9, color=R); ax[1].axhline((ms + mu) * g / 1e3, color='k', ls='--', lw=.9); bp.lab(ax[0], 'Tiempo (s)', 'Deflexión central (mm)', '(a) Puente'); bp.lab(ax[1], 'Tiempo (s)', 'Fuerza de contacto (kN)', '(b) Llanta')
+```
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+```{python}
+#| lst-label: lst-iter
+#| lst-cap: "Acoplamiento iterativo"
+from vbi_lib import *
+
+def run_vehicle(yc):
+    """Vehicle in OpenSees with imposed motion at the wheel base."""
+    ops.wipe()
+    ops.model('basic', '-ndm', 1, '-ndf', 1)
+    for tag in (1, 2, 3):                 # 1 contact, 2 axle, 3 body
+        ops.node(tag, 0.0)
+    ops.mass(2, mu)
+    ops.mass(3, ms)
+    ops.uniaxialMaterial('Elastic', 1, kt)
+    ops.uniaxialMaterial('Elastic', 2, ks, cs)
+    ops.element('zeroLength', 1, 1, 2, '-mat', 1, '-dir', 1)
+    ops.element('zeroLength', 2, 2, 3, '-mat', 2, '-dir', 1)
+    ops.timeSeries('Path', 1, '-dt', dt, '-values', *yc, '-useLast')
+    ops.pattern('Plain', 1, 1)
+    ops.sp(1, 1, 1.0)
+    ops.constraints('Transformation')
+    ops.numberer('Plain')
+    transient()
+    z = np.zeros((len(t), 3))
+    for k in range(1, len(t)):
+        ops.analyze(1, dt)
+        z[k] = ops.nodeDisp(2, 1), ops.nodeAccel(2, 1), ops.nodeAccel(3, 1)
+    return z                              # axle disp, axle acc, body acc
+
+
+def run_bridge(F):
+    """Bridge under the contact-force history F(t), positive downward."""
+    P = np.zeros((len(t), n_el + 1, 2))
+    for k in range(len(t)):
+        e, N = hermite(v * t[k])
+        P[k, e] += -F[k] * N[:2]
+        P[k, e + 1] += -F[k] * N[2:]
+    build_bridge()
+    bridge_damping()
+    for i in range(n_el + 1):
+        for j, dof in enumerate((2, 3)):
+            tag = 10 * (i + 1) + dof
+            ops.timeSeries('Path', tag, '-dt', dt, '-values',
+                           *P[:, i, j], '-useLast')
+            ops.pattern('Plain', tag, tag)
+            ref = [0.0, 0.0, 0.0]
+            ref[dof - 1] = 1.0
+            ops.load(i + 1, *ref)
+    ops.constraints('Plain')
+    ops.numberer('RCM')
+    transient()
+    w = np.zeros(len(t))
+    mid = np.zeros(len(t))
+    for k in range(1, len(t)):
+        ops.analyze(1, dt)
+        e, N = hermite(v * t[k])
+        u = np.array(ops.nodeDisp(e + 1)[1:] + ops.nodeDisp(e + 2)[1:])
+        w[k] = N @ u
+        mid[k] = ops.nodeDisp(n_el // 2 + 1, 2)
+    return w, mid
+
+
+def run_iterative(r, tol=1e-6, max_iter=20):
+    w = np.zeros(len(t))
+    for it in range(1, max_iter + 1):
+        z = run_vehicle(w + r)
+        F = (ms + mu) * g - kt * (z[:, 0] - (w + r))
+        w_new, mid = run_bridge(F)
+        err = np.linalg.norm(w_new - w) / np.linalg.norm(w_new)
+        w = w_new
+        if err < tol:
+            break
+    return w, z, mid, F, it
+```
+
+```{python}
+#| label: fig-ex_iter-py
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Los dos esquemas dan la misma deflexión"
+r = roughness(v * t); r = r - r[0]; *_, mid_i, F_i, n_it = run_iterative(r); ax = bp.fig(w=6, h=2.5); ax.plot(t, mid * 1e3, lw=3, color='0.75', label='Escalonado'); ax.plot(t, mid_i * 1e3, '--', color=B, label=f'Iterativo, {n_it} iteraciones'); bp.lab(ax, 'Tiempo (s)', 'Deflexión central (mm)', legend=True)
+```
+
+Ambos esquemas se compararon con una solución independiente por superposición modal, con 15 modos y el sistema vehículo–puente acoplado en una sola matriz. La Tabla [-@tbl-ver] muestra la diferencia relativa de cada señal, definida como la norma de la diferencia dividida por la norma de la referencia.
+
+| Señal | Escalonado | Iterativo (5 iteraciones) |
+|-------------------------------------------|-----------------------------|-----------------------------|
+| Deflexión en el punto de contacto | $7.6\times10^{-5}$ | $6.8\times10^{-5}$ |
+| Aceleración del eje | $1.6\times10^{-4}$ | $1.3\times10^{-5}$ |
+| Aceleración de la carrocería | $1.1\times10^{-4}$ | $1.5\times10^{-5}$ |
+| Deflexión en el centro del puente | $2.8\times10^{-5}$ | $1.6\times10^{-5}$ |
+
+: Diferencia relativa respecto a la solución modal acoplada, con paso de 0.001 s {#tbl-ver}
+
+La precisión del esquema escalonado depende del paso de tiempo y de la relación de masas, que aquí es de 1 %. Con vehículos pesados se debe comprobar que la respuesta no cambie al reducir el paso a la mitad.
+
+::: {.content-visible when-format="html"}
+## Figura interactiva: vehículo sobre el puente
+
+Resultado del acoplamiento escalonado. El botón reproduce el paso del vehículo; el deslizador va a un instante. La deflexión se dibuja en milímetros.
+
+```{python}
+#| code-fold: true
+#| code-summary: "Código de la figura"
+%run -i _ctx/setup.ipy
+import plotly.graph_objects as go
+from vbi_lib import *
+from ex_stag import run_staggered
+r0 = roughness(v * t); r0 = r0 - r0[0]; w0, z0, mid0, F0 = run_staggered(r0)
+build_bridge(); ops.timeSeries('Constant', 1); xn = np.linspace(0, L, n_el + 1); P = 0; M = 3
+phi = np.array([np.sin(k * np.pi * xn / L) for k in range(1, M + 1)]); wn = np.array([(k * np.pi / L)**2 * np.sqrt(E * I / m) for k in range(1, M + 1)]); q = np.zeros(M); dq = np.zeros(M); U = []
+ph = np.array([np.sin(k * np.pi * v * t / L) for k in range(1, M + 1)])
+for k in range(len(t)):
+    ddq = -2 / (m * L) * F0[k] * ph[:, k] - 2 * xi_b * wn * dq - wn**2 * q; dq = dq + dt * ddq; q = q + dt * dq; U.append(q @ phi)
+idx = np.arange(0, len(t), 50); fr = []
+for k in idx:
+    xv = v * t[k]; y = np.interp(xv, xn, U[k]) * 1e3; zb = .55
+    fr.append([go.Scatter(x=xn, y=U[k] * 1e3, name='Puente', line=dict(width=5)), go.Scatter(x=[xv - 1, xv + 1, xv + 1, xv - 1, xv - 1], y=y + np.array([zb, zb, zb + .4, zb + .4, zb]), fill='toself', mode='lines', name='Carrocería', line=dict(color=R)),
+               go.Scatter(x=[xv, xv], y=[y + .15, y + zb], mode='lines+markers', name='Llanta y suspensión', marker=dict(size=[16, 1]), line=dict(color=K))])
+bp.slider(fr, [f'{t[k]:.2f}' for k in idx], 'Tiempo (s) = ', len(idx) // 2, play=True, ms=70, h=430, xaxis=dict(title='Posición (m)', range=[-1, 26]), yaxis=dict(title='Deflexión (mm)', range=[-1.6, 1.4]))
+```
+:::
+
+::: {.content-visible when-format="html"}
+## Práctica en el navegador
+
+Solución modal de una fuerza que cruza una viga a velocidad constante. Cambie la velocidad `v` y observe el efecto dinámico.
+
+```{pyodide}
+#| autorun: false
+import numpy as np
+import matplotlib.pyplot as plt
+
+L, EI, m, P = 25.0, 3.3e9, 4800.0, 11.3e3
+v = 20.0                       # m/s
+w1 = (np.pi / L)**2 * np.sqrt(EI / m)
+W = np.pi * v / L
+t = np.linspace(0, L / v, 500)
+static = 2 * P / (m * L * w1**2)
+y = static / (1 - (W / w1)**2) * (np.sin(W * t) - W / w1 * np.sin(w1 * t))
+plt.plot(v * t, -y * 1e3, label='Dinámica')
+plt.plot(v * t, -static * np.sin(W * t) * 1e3, '--', label='Estática')
+plt.xlabel('Posición de la fuerza (m)')
+plt.ylabel('Deflexión central (mm)')
+plt.legend()
+plt.show()
+```
+:::
+
+::: {.content-visible when-format="html"}
+## Preguntas de repaso
+
+
+::: {.quiz answer="1"}
+**1.** En el esquema escalonado, el patrón de carga se quita y se crea en cada paso porque
+
+- La fuerza cambia de posición
+- OpenSees lo borra solo
+
+::: {.why}
+La rueda pasa de un elemento a otro y las cargas equivalentes van a otros nodos.
+:::
+:::
+:::

@@ -1,0 +1,11 @@
+import warnings; warnings.filterwarnings('ignore')
+import numpy as np, matplotlib.pyplot as plt, bp, opsfig as of
+import openseespy.opensees as ops
+from scipy import signal
+from bp import B, R, G, K, O
+%matplotlib inline
+%config InlineBackend.figure_formats = ['svg']
+plt.rcParams.update(bp.STYLE)
+def reset():
+    plt.close('all')
+    globals().update({k: getattr(bp, k) for k in 'BRGKO'})

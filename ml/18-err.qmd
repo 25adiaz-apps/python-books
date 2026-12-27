@@ -1,0 +1,40 @@
+# Errores frecuentes {#sec-err}
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+La Tabla [-@tbl-err] reúne los errores de método y de programación más comunes, y la Tabla [-@tbl-dep], los cambios de las versiones recientes que afectan a códigos antiguos.
+
+| Síntoma | Causa probable | Solución |
+|------------------------------|----------------------------------|------------------------------------|
+| Resultado excelente en validación y malo en uso | Fuga de información | Dividir primero; transformar dentro de un `Pipeline` |
+| Buen resultado en entrenamiento y malo en prueba | Sobreajuste | Regularizar, simplificar o conseguir más datos |
+| Mal resultado en ambos | Subajuste o entradas sin información | Modelo más flexible; crear variables con sentido físico |
+| Exactitud alta, pero no detecta la clase rara | Clases desbalanceadas | `class_weight`, ajustar el umbral, usar $F_1$ |
+| Falla con una estructura o sitio nuevo | La división mezcló mediciones del mismo grupo | `GroupKFold` |
+| `Expected 2D array, got 1D array` | Una sola variable como vector | `x.reshape(-1, 1)` o `df[[col]]` |
+| `Input X contains NaN` | Datos faltantes | `SimpleImputer`, o un modelo que los admita |
+| `ConvergenceWarning` | Entradas sin escalar o pocas iteraciones | `StandardScaler`; aumentar `max_iter` |
+| SVM, vecinos o red con mal resultado | Variables sin escalar | `StandardScaler` |
+| Un árbol predice un valor constante fuera del rango | Los árboles no extrapolan | Usar un modelo lineal o ampliar los datos |
+| Pérdida `nan` en una red | Tasa de aprendizaje alta o entradas sin escalar | Reducir `lr`, escalar, recortar el gradiente |
+| Pérdida que no baja | Falta `zero_grad()` o la salida tiene otra forma que `y` | Revisar el orden del ciclo y las formas |
+| Predicciones distintas en cada llamada | Falta `model.eval()` | Llamarlo antes de predecir |
+| Resultados que no se repiten | Semilla sin fijar | `random_state`, `torch.manual_seed` |
+
+: Síntomas, causas y soluciones {#tbl-err}
+
+| En códigos antiguos | En las versiones de este manual |
+|-------------------------------------------|---------------------------------------------------------|
+| `OneHotEncoder(sparse=False)` | `OneHotEncoder(sparse_output=False)` |
+| `mean_squared_error(..., squared=False)` | `root_mean_squared_error(...)` |
+| `LogisticRegression(penalty='l1')` | `LogisticRegression(l1_ratio=1, solver='saga')` |
+| `SVC(probability=True)` | `CalibratedClassifierCV(SVC())` |
+| `df.fillna(method='ffill')` | `df.ffill()` |
+| `df.resample('H')`, `df.resample('M')` | `df.resample('h')`, `df.resample('ME')` |
+| `xgb.fit(..., early_stopping_rounds=30)` | `XGBRegressor(early_stopping_rounds=30)` |
+| `torch.load` de un modelo completo | Requiere `weights_only=False`; solo con archivos propios |
+
+: Cambios de sintaxis en versiones recientes {#tbl-dep}

@@ -1,0 +1,165 @@
+# Otras funciones de `scipy.signal` {#sec-ap-sci}
+
+Este apéndice completa la lista de funciones públicas de `scipy.signal` en la versión 1.18. La sintaxis se obtuvo de la versión instalada. Las ventanas (`boxcar`, `triang`, `parzen`, `bohman`, `blackman`, `nuttall`, `blackmanharris`, `flattop`, `bartlett`, `barthann`, `hamming`, `kaiser`, `kaiser_bessel_derived`, `gaussian`, `general_gaussian`, `general_cosine`, `general_hamming`, `chebwin`, `cosine`, `hann`, `exponential`, `tukey`, `taylor`, `dpss` y `lanczos`) están en `scipy.signal.windows` y se generan con `get_window`.
+
+## Diseño de filtros
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `cheb1ord` | Orden mínimo de un filtro Chebyshev I | `cheb1ord(wp, ws, gpass, gstop, analog=False, fs=None)` |
+| `cheb2ord` | Orden mínimo de un filtro Chebyshev II | `cheb2ord(wp, ws, gpass, gstop, analog=False, fs=None)` |
+| `ellipord` | Orden mínimo de un filtro elíptico | `ellipord(wp, ws, gpass, gstop, analog=False, fs=None)` |
+| `iirdesign` | Diseña un filtro IIR a partir de sus tolerancias | `iirdesign(wp, ws, gpass, gstop, analog=False, ftype='ellip', output='ba', fs=None)` |
+| `iirfilter` | Diseña un filtro IIR a partir del orden y del tipo | `iirfilter(N, Wn, rp=None, rs=None, btype='band', analog=False, ftype='butter', output='ba', fs=None)` |
+| `iircomb` | Filtro de peine: elimina una frecuencia y sus múltiplos | `iircomb(w0, Q, ftype='notch', fs=2.0, *, pass_zero=False)` |
+| `firwin2` | Filtro FIR con respuesta arbitraria | `firwin2(numtaps, freq, gain, *, nfreqs=None, window='hamming', antisymmetric=False, fs=None)` |
+| `firwin_2d` | Filtro FIR de dos dimensiones | `firwin_2d(hsize, window, *, fc=None, fs=2, circular=False, pass_zero=True, scale=True)` |
+| `firls` | Filtro FIR por mínimos cuadrados | `firls(numtaps, bands, desired, *, weight=None, fs=None)` |
+| `remez` | Filtro FIR óptimo de Parks y McClellan | `remez(numtaps, bands, desired, *, weight=None, type='bandpass', maxiter=25, grid_density=16, fs=None)` |
+| `kaiserord` | Orden y parámetro para una ventana de Kaiser | `kaiserord(ripple, width)` |
+| `kaiser_beta` | Parámetro de Kaiser según la atenuación | `kaiser_beta(a)` |
+| `kaiser_atten` | Atenuación de un filtro de Kaiser | `kaiser_atten(numtaps, width)` |
+| `minimum_phase` | Convierte un FIR a fase mínima | `minimum_phase(h, method, 'hilbert'] = 'homomorphic', n_fft= None, *, half= True)` |
+| `savgol_coeffs` | Coeficientes de Savitzky y Golay | `savgol_coeffs(window_length, polyorder, deriv=0, delta=1.0, pos=None, use='conv')` |
+| `gammatone` | Filtro auditivo | `gammatone(freq, ftype, order=None, numtaps=None, fs=None)` |
+| `bilinear` | Convierte un filtro analógico a digital | `bilinear(b, a, fs=1.0)` |
+| `bilinear_zpk` | Igual, en ceros y polos | `bilinear_zpk(z, p, k, fs)` |
+| `findfreqs` | Frecuencias útiles para graficar un filtro | `findfreqs(num, den, N, kind='ba')` |
+| `band_stop_obj` | Función auxiliar para el orden de un rechazabanda | `band_stop_obj(wp, ind, passb, stopb, gpass, gstop, type)` |
+| `buttap` | Prototipo analógico Butterworth | `buttap(N)` |
+| `cheb1ap` | Prototipo analógico Chebyshev I | `cheb1ap(N, rp)` |
+| `cheb2ap` | Prototipo analógico Chebyshev II | `cheb2ap(N, rs)` |
+| `ellipap` | Prototipo analógico elíptico | `ellipap(N, rp, rs)` |
+| `besselap` | Prototipo analógico Bessel | `besselap(N, norm='phase')` |
+| `lp2lp` | Cambia la frecuencia de corte de un pasabajas | `lp2lp(b, a, wo=1.0)` |
+| `lp2hp` | Pasa de pasabajas a pasaaltas | `lp2hp(b, a, wo=1.0)` |
+| `lp2bp` | Pasa de pasabajas a pasabanda | `lp2bp(b, a, wo=1.0, bw=1.0)` |
+| `lp2bs` | Pasa de pasabajas a rechazabanda | `lp2bs(b, a, wo=1.0, bw=1.0)` |
+| `lp2lp_zpk` | Igual que `lp2lp`, en ceros y polos | `lp2lp_zpk(z, p, k, wo=1.0)` |
+| `lp2hp_zpk` | Igual que `lp2hp`, en ceros y polos | `lp2hp_zpk(z, p, k, wo=1.0)` |
+| `lp2bp_zpk` | Igual que `lp2bp`, en ceros y polos | `lp2bp_zpk(z, p, k, wo=1.0, bw=1.0)` |
+| `lp2bs_zpk` | Igual que `lp2bs`, en ceros y polos | `lp2bs_zpk(z, p, k, wo=1.0, bw=1.0)` |
+
+: {.apx}
+
+## Aplicación y respuesta de filtros
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `lfilter_zi` | Estado inicial para `lfilter` | `lfilter_zi(b, a)` |
+| `lfiltic` | Estado inicial a partir de entradas y salidas previas | `lfiltic(b, a, y, x=None)` |
+| `sosfilt_zi` | Estado inicial para `sosfilt` | `sosfilt_zi(sos)` |
+| `order_filter` | Filtro de orden | `order_filter(a, domain, rank)` |
+| `medfilt2d` | Mediana en dos dimensiones | `medfilt2d(input, kernel_size=3)` |
+| `deconvolve` | Deconvolución por filtro inverso | `deconvolve(signal, divisor)` |
+| `upfirdn` | Aumenta, filtra y reduce el muestreo | `upfirdn(h, x, up=1, down=1, axis=-1, mode='constant', cval=0)` |
+| `symiirorder1` | Suavizado IIR simétrico de primer orden | `symiirorder1(signal, c0, z1, precision=-1.0)` |
+| `symiirorder2` | Suavizado IIR simétrico de segundo orden | `symiirorder2(input, r, omega, precision=-1.0)` |
+| `whittaker_henderson` | Suavizado de Whittaker y Henderson | `whittaker_henderson(signal, *, lamb='reml', order=2, weights=None)` |
+| `freqs` | Respuesta de un filtro analógico | `freqs(b, a, worN=200, plot=None)` |
+| `freqs_zpk` | Igual, en ceros y polos | `freqs_zpk(z, p, k, worN=200)` |
+| `freqz_zpk` | Respuesta de un filtro digital en ceros y polos | `freqz_zpk(z, p, k, worN=512, whole=False, fs=6.283185307179586)` |
+| `sosfreqz` | Nombre anterior de `freqz_sos` | `sosfreqz(*args, **kwargs)` |
+| `group_delay` | Retardo de grupo de un filtro | `group_delay(system, w=512, whole=False, fs=6.283185307179586)` |
+
+: {.apx}
+
+## Convolución y correlación
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `convolve` | Convolución | `convolve(in1, in2, mode='full', method='auto')` |
+| `fftconvolve` | Convolución con Fourier | `fftconvolve(in1, in2, mode='full', axes=None)` |
+| `oaconvolve` | Convolución por bloques, para señales de longitud muy distinta | `oaconvolve(in1, in2, mode='full', axes=None)` |
+| `choose_conv_method` | Elige el método más rápido | `choose_conv_method(in1, in2, mode='full', measure=False)` |
+| `convolve2d` | Convolución en dos dimensiones | `convolve2d(in1, in2, mode='full', boundary='fill', fillvalue=0)` |
+| `correlate2d` | Correlación en dos dimensiones | `correlate2d(in1, in2, mode='full', boundary='fill', fillvalue=0)` |
+| `sepfir2d` | Filtro FIR separable en dos dimensiones | `sepfir2d(input, hrow, hcol)` |
+
+: {.apx}
+
+## Análisis espectral y de picos
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `lombscargle` | Espectro de una señal con muestreo irregular | `lombscargle(x, y, freqs, *, precenter= ..., normalize, Literal['power', 'normalize', 'amplitude']] = False, weights= None, floating_mean= False)` |
+| `czt` | Transformada chirp z | `czt(x, m=None, w=None, a=(1+0j), *, axis=-1)` |
+| `czt_points` | Puntos de la transformada chirp z | `czt_points(m, w=None, a=(1+0j))` |
+| `CZT` | Versión reutilizable de `czt` | `CZT(n, m=None, w=None, a=(1+0j))` |
+| `ZoomFFT` | Versión reutilizable de `zoom_fft` | `ZoomFFT(n, fn, m=None, *, fs=2, endpoint=False)` |
+| `check_COLA` | Verifica el traslape constante de ventanas | `check_COLA(window, nperseg, noverlap, tol=1e-10)` |
+| `check_NOLA` | Verifica que la transformada por tramos es invertible | `check_NOLA(window, nperseg, noverlap, tol=1e-10)` |
+| `closest_STFT_dual_window` | Ventana dual para reconstruir la señal | `closest_STFT_dual_window(win, hop, desired_dual= None, *, scaled= True)` |
+| `vectorstrength` | Sincronía de eventos con un período | `vectorstrength(events, period)` |
+| `hilbert2` | Señal analítica en dos dimensiones | `hilbert2(x, N=None, axes=(-2, -1))` |
+| `argrelmax` | Máximos relativos | `argrelmax(data, axis=0, order=1, mode='clip')` |
+| `argrelmin` | Mínimos relativos | `argrelmin(data, axis=0, order=1, mode='clip')` |
+| `argrelextrema` | Extremos relativos con un comparador | `argrelextrema(data, comparator, axis=0, order=1, mode='clip')` |
+| `find_peaks_cwt` | Picos con wavelets | `find_peaks_cwt(vector, widths, wavelet=None, max_distances=None, gap_thresh=None, min_length=None, min_snr=1, noise_perc=10, window_size=None)` |
+
+: {.apx}
+
+## Sistemas lineales
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `lti` | Sistema continuo | `lti(*system)` |
+| `dlti` | Sistema discreto | `dlti(*system, dt=None)` |
+| `TransferFunction` | Sistema como función de transferencia | `TransferFunction(*system, dt=None)` |
+| `ZerosPolesGain` | Sistema como ceros, polos y ganancia | `ZerosPolesGain(*system, dt=None)` |
+| `impulse` | Respuesta a un impulso | `impulse(system, X0=None, T=None, N=None)` |
+| `step` | Respuesta a un escalón | `step(system, X0=None, T=None, N=None)` |
+| `bode` | Diagrama de Bode | `bode(system, w=None, n=100)` |
+| `dlsim` | Respuesta de un sistema discreto | `dlsim(system, u, t=None, x0=None)` |
+| `dimpulse` | Respuesta discreta a un impulso | `dimpulse(system, x0=None, t=None, n=None)` |
+| `dstep` | Respuesta discreta a un escalón | `dstep(system, x0=None, t=None, n=None)` |
+| `dfreqresp` | Respuesta en frecuencia discreta | `dfreqresp(system, w=None, n=10000, whole=False)` |
+| `dbode` | Diagrama de Bode discreto | `dbode(system, w=None, n=100)` |
+| `cont2discrete` | Pasa un sistema continuo a discreto | `cont2discrete(system, dt, method='zoh', alpha=None)` |
+| `place_poles` | Ubica los polos de un sistema controlado | `place_poles(A, B, poles, method='YT', rtol=0.001, maxiter=30)` |
+
+: {.apx}
+
+## Conversiones entre representaciones
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `tf2zpk` | Función de transferencia a ceros y polos | `tf2zpk(b, a)` |
+| `tf2sos` | Función de transferencia a secciones de segundo orden | `tf2sos(b, a, pairing=None, *, analog=False)` |
+| `tf2ss` | Función de transferencia a espacio de estados | `tf2ss(num, den)` |
+| `zpk2tf` | Ceros y polos a función de transferencia | `zpk2tf(z, p, k)` |
+| `zpk2sos` | Ceros y polos a secciones de segundo orden | `zpk2sos(z, p, k, pairing=None, *, analog=False)` |
+| `zpk2ss` | Ceros y polos a espacio de estados | `zpk2ss(z, p, k)` |
+| `ss2tf` | Espacio de estados a función de transferencia | `ss2tf(A, B, C, D, input=0)` |
+| `ss2zpk` | Espacio de estados a ceros y polos | `ss2zpk(A, B, C, D, input=0)` |
+| `sos2zpk` | Secciones de segundo orden a ceros y polos | `sos2zpk(sos)` |
+| `sos2tf` | Secciones de segundo orden a función de transferencia | `sos2tf(sos)` |
+| `abcd_normalize` | Verifica las matrices de un sistema | `abcd_normalize(A=None, B=None, C=None, D=None)` |
+| `normalize` | Normaliza una función de transferencia | `normalize(b, a)` |
+| `residue` | Fracciones parciales, sistema continuo | `residue(b, a, tol=0.001, rtype='avg')` |
+| `residuez` | Fracciones parciales, sistema discreto | `residuez(b, a, tol=0.001, rtype='avg')` |
+| `invres` | Inversa de `residue` | `invres(r, p, k, tol=0.001, rtype='avg')` |
+| `invresz` | Inversa de `residuez` | `invresz(r, p, k, tol=0.001, rtype='avg')` |
+| `unique_roots` | Raíces únicas y su multiplicidad | `unique_roots(p, tol=0.001, rtype='min')` |
+
+: {.apx}
+
+## Formas de onda y splines
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `gausspulse` | Pulso gaussiano modulado | `gausspulse(t, fc=1000, bw=0.5, bwr=-6, tpr=-60, retquad=False, retenv=False)` |
+| `max_len_seq` | Secuencia pseudoaleatoria | `max_len_seq(nbits, state=None, length=None, taps=None)` |
+| `sawtooth` | Onda diente de sierra | `sawtooth(t, width=1.0)` |
+| `square` | Onda cuadrada | `square(t, duty=0.5)` |
+| `sweep_poly` | Barrido de frecuencia con polinomio | `sweep_poly(t, poly, phi=0)` |
+| `cspline1d` | Coeficientes de un spline cúbico | `cspline1d(signal, lamb=0.0)` |
+| `cspline1d_eval` | Evalúa el spline cúbico | `cspline1d_eval(cj, newx, dx=1.0, x0=0)` |
+| `qspline1d` | Coeficientes de un spline cuadrático | `qspline1d(signal, lamb=0.0)` |
+| `qspline1d_eval` | Evalúa el spline cuadrático | `qspline1d_eval(cj, newx, dx=1.0, x0=0)` |
+| `cspline2d` | Spline cúbico en dos dimensiones | `cspline2d(signal, lamb=0.0, precision=-1.0)` |
+| `qspline2d` | Spline cuadrático en dos dimensiones | `qspline2d(signal, lamb=0.0, precision=-1.0)` |
+| `spline_filter` | Suavizado con splines en dos dimensiones | `spline_filter(Iin, lmbda=5.0)` |
+| `gauss_spline` | Aproximación gaussiana de un B-spline | `gauss_spline(x, n)` |
+
+: {.apx}

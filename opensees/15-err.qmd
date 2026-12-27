@@ -1,0 +1,23 @@
+# Errores frecuentes {#sec-err}
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+La Tabla [-@tbl-err] reúne los problemas más comunes al ejecutar estos modelos y la forma de corregirlos.
+
+| Síntoma | Causa probable | Solución |
+|------------------------------|----------------------------------|------------------------------------|
+| `analyze` devuelve un número negativo | El modelo es inestable o el paso no converge | Revisar apoyos y GDL libres sin rigidez; reducir el paso; cambiar `algorithm` |
+| El vehículo cae o se desplaza sin límite | Falta `fix` en GDL sin uso | Restringir los GDL que no son el vertical |
+| `rigidLink` o `sp` no tienen efecto | `constraints('Plain')` | Usar `'Transformation'` |
+| Error al pasar un valor de NumPy | OpenSees espera tipos de Python | Convertir con `float()`, `int()` o `.tolist()` |
+| El registrador está vacío o incompleto | El archivo no se ha cerrado | Llamar a `wipe()` o a `remove('recorders')` |
+| `eigen` falla en un modelo pequeño | El método por defecto no calcula todos los modos | Usar `'-fullGenLapack'` |
+| Frecuencias más altas o bajas de lo esperado | Masa incompleta, unidades mezcladas o pendiente inicial del concreto | Comparar con la solución analítica de una viga simple |
+| El vehículo tiene demasiado amortiguamiento | `rayleigh` se llamó después de crearlo | Llamar a `rayleigh` antes de crear el vehículo |
+| Aceleraciones con ruido de alta frecuencia | Malla gruesa, paso grande o fuerza aplicada solo al nodo más cercano | Repartir la fuerza con la ecuación ([-@eq-herm]) y reducir el paso |
+| El filtro devuelve valores enormes o `nan` | Formato `'ba'` en banda angosta | Usar `output='sos'` |
+
+: Síntomas, causas y soluciones {#tbl-err}

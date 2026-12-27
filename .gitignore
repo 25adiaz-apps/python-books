@@ -1,0 +1,14 @@
+_site/
+.quarto/
+__pycache__/
+*.quarto_ipynb*
+/*/scatter.pdf
+/*/concrete.csv
+/*/model.joblib
+/*/weights.pt
+/*/model.json
+/*/acc.txt
+/*/force.txt
+/*/bridge/
+/*/index_files/
+/*/*_files/

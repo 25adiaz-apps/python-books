@@ -1,0 +1,162 @@
+# Otros módulos de PyTorch {#sec-ap-pt}
+
+Este apéndice contiene las demás capas, pérdidas, optimizadores y reglas de tasa de aprendizaje de uso más general en PyTorch 2.16. Se omiten variantes poco usadas, como las capas `Lazy...` y las versiones 2D y 3D de los rellenos.
+
+## Convolución y agrupación
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `Conv3d` | Convolución en volúmenes o video | `Conv3d(in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros')` |
+| `ConvTranspose2d` | Aumenta el tamaño de una imagen | `ConvTranspose2d(in_channels, out_channels, kernel_size, stride=1, padding=0, output_padding=0, groups=1, bias=True, dilation=1, padding_mode='zeros')` |
+| `ConvTranspose3d` | La anterior en volúmenes | `ConvTranspose3d(in_channels, out_channels, kernel_size, stride=1, padding=0, output_padding=0, groups=1, bias=True, dilation=1, padding_mode='zeros')` |
+| `MaxPool2d` | Máximo por zonas de una imagen | `MaxPool2d(kernel_size, stride=None, padding=0, dilation=1, return_indices=False, ceil_mode=False)` |
+| `MaxPool3d` | La anterior en volúmenes | `MaxPool3d(kernel_size, stride=None, padding=0, dilation=1, return_indices=False, ceil_mode=False)` |
+| `AvgPool1d` | Promedio por zonas de una señal | `AvgPool1d(kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True)` |
+| `AvgPool2d` | Promedio por zonas de una imagen | `AvgPool2d(kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True, divisor_override=None)` |
+| `AvgPool3d` | La anterior en volúmenes | `AvgPool3d(kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True, divisor_override=None)` |
+| `AdaptiveAvgPool2d` | Promedio con tamaño de salida fijo | `AdaptiveAvgPool2d(output_size)` |
+| `AdaptiveMaxPool1d` | Máximo con longitud de salida fija | `AdaptiveMaxPool1d(output_size, return_indices=False)` |
+| `AdaptiveMaxPool2d` | Máximo con tamaño de salida fijo | `AdaptiveMaxPool2d(output_size, return_indices=False)` |
+| `LPPool1d` | Promedio de potencias | `LPPool1d(norm_type, kernel_size, stride=None, ceil_mode=False)` |
+| `MaxUnpool1d` | Inversa aproximada de `MaxPool1d` | `MaxUnpool1d(kernel_size, stride=None, padding=0)` |
+| `MaxUnpool2d` | Inversa aproximada de `MaxPool2d` | `MaxUnpool2d(kernel_size, stride=None, padding=0)` |
+| `Upsample` | Aumenta la resolución por interpolación | `Upsample(size=None, scale_factor=None, mode='nearest', align_corners=None, recompute_scale_factor=None)` |
+| `PixelShuffle` | Pasa canales a resolución | `PixelShuffle(upscale_factor)` |
+| `Unfold` | Extrae bloques de una imagen | `Unfold(kernel_size, dilation=1, padding=0, stride=1)` |
+| `Fold` | Reconstruye la imagen desde bloques | `Fold(output_size, kernel_size, dilation=1, padding=0, stride=1)` |
+
+: {.apx}
+
+## Relleno
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `ZeroPad1d` | Agrega ceros a una señal | `ZeroPad1d(padding)` |
+| `ZeroPad2d` | Agrega ceros a una imagen | `ZeroPad2d(padding)` |
+| `ReflectionPad1d` | Refleja los extremos | `ReflectionPad1d(padding)` |
+| `ReplicationPad1d` | Repite el valor del extremo | `ReplicationPad1d(padding)` |
+| `CircularPad1d` | Extiende de forma periódica | `CircularPad1d(padding)` |
+| `ConstantPad1d` | Agrega un valor constante | `ConstantPad1d(padding, value)` |
+
+: {.apx}
+
+## Activaciones
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `ELU` | Exponencial para valores negativos | `ELU(alpha=1.0, inplace=False)` |
+| `SELU` | Versión que conserva la escala | `SELU(inplace=False)` |
+| `CELU` | Versión continua de `ELU` | `CELU(alpha=1.0, inplace=False)` |
+| `SiLU` | Sigmoide por la entrada | `SiLU(inplace=False)` |
+| `Mish` | Activación suave | `Mish(inplace=False)` |
+| `PReLU` | `LeakyReLU` con pendiente aprendida | `PReLU(num_parameters=1, init=0.25)` |
+| `RReLU` | `LeakyReLU` con pendiente aleatoria | `RReLU(lower=0.125, upper=0.3333333333333333, inplace=False)` |
+| `ReLU6` | `ReLU` limitada a 6 | `ReLU6(inplace=False)` |
+| `Softplus` | Versión suave de `ReLU`, siempre positiva | `Softplus(beta=1.0, threshold=20.0)` |
+| `Softsign` | Alternativa a la tangente hiperbólica | `Softsign(*args, **kwargs)` |
+| `Hardtanh` | Tangente hiperbólica por tramos | `Hardtanh(min_val=-1.0, max_val=1.0, inplace=False, min_value=None, max_value=None)` |
+| `Hardsigmoid` | Sigmoide por tramos | `Hardsigmoid(inplace=False)` |
+| `Hardswish` | `SiLU` por tramos | `Hardswish(inplace=False)` |
+| `LogSigmoid` | Logaritmo de la sigmoide | `LogSigmoid(*args, **kwargs)` |
+| `LogSoftmax` | Logaritmo de `Softmax` | `LogSoftmax(dim=None)` |
+| `GLU` | Compuerta lineal | `GLU(dim=-1)` |
+| `Threshold` | Reemplaza valores bajo un umbral | `Threshold(threshold, value, inplace=False)` |
+
+: {.apx}
+
+## Normalización y regularización
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `BatchNorm2d` | Normaliza por lote en imágenes | `BatchNorm2d(num_features, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True, *, bias=True)` |
+| `BatchNorm3d` | La anterior en volúmenes | `BatchNorm3d(num_features, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True, *, bias=True)` |
+| `GroupNorm` | Normaliza por grupos de canales | `GroupNorm(num_groups, num_channels, eps=1e-05, affine=True, *, bias=True)` |
+| `InstanceNorm1d` | Normaliza cada señal | `InstanceNorm1d(num_features, eps=1e-05, momentum=0.1, affine=False, track_running_stats=False, *, bias=True)` |
+| `InstanceNorm2d` | Normaliza cada imagen | `InstanceNorm2d(num_features, eps=1e-05, momentum=0.1, affine=False, track_running_stats=False, *, bias=True)` |
+| `RMSNorm` | Normaliza por la raíz del cuadrado medio | `RMSNorm(normalized_shape, eps=None, elementwise_affine=True)` |
+| `LocalResponseNorm` | Normaliza entre canales vecinos | `LocalResponseNorm(size, alpha=0.0001, beta=0.75, k=1.0)` |
+| `Dropout1d` | Desactiva canales completos de una señal | `Dropout1d(p=0.5, inplace=False)` |
+| `Dropout2d` | Desactiva canales completos de una imagen | `Dropout2d(p=0.5, inplace=False)` |
+| `AlphaDropout` | Para redes con `SELU` | `AlphaDropout(p=0.5, inplace=False)` |
+
+: {.apx}
+
+## Redes recurrentes, atención y estructura
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `RNN` | Red recurrente simple | `RNN(*args, **kwargs)` |
+| `LSTMCell` | Un paso de `LSTM` | `LSTMCell(input_size, hidden_size, bias=True)` |
+| `GRUCell` | Un paso de `GRU` | `GRUCell(input_size, hidden_size, bias=True)` |
+| `Transformer` | Codificador y decodificador | `Transformer(d_model=512, nhead=8, num_encoder_layers=6, num_decoder_layers=6, dim_feedforward=2048, dropout=0.1, activation=relu, custom_encoder=None, custom_decoder=None, layer_norm_eps=1e-05, batch_first=False, norm_first=False, bias=True)` |
+| `TransformerDecoderLayer` | Capa del decodificador | `TransformerDecoderLayer(d_model, nhead, dim_feedforward=2048, dropout=0.1, activation=relu, layer_norm_eps=1e-05, batch_first=False, norm_first=False, bias=True)` |
+| `TransformerDecoder` | Decodificador | `TransformerDecoder(decoder_layer, num_layers, norm=None)` |
+| `EmbeddingBag` | Suma o promedia vectores de categorías | `EmbeddingBag(num_embeddings, embedding_dim, max_norm=None, norm_type=2.0, scale_grad_by_freq=False, mode='mean', sparse=False, _weight=None, include_last_offset=False, padding_idx=None)` |
+| `Bilinear` | Capa con dos entradas | `Bilinear(in1_features, in2_features, out_features, bias=True)` |
+| `Identity` | No cambia la entrada | `Identity(*args, **kwargs)` |
+| `Unflatten` | Recupera una forma | `Unflatten(dim, unflattened_size)` |
+| `ModuleList` | Lista de capas | `ModuleList(modules=None)` |
+| `ModuleDict` | Diccionario de capas | `ModuleDict(modules=None)` |
+| `Parameter` | Tensor que se entrena | `Parameter(data=None, requires_grad=True)` |
+| `CosineSimilarity` | Semejanza coseno | `CosineSimilarity(dim=1, eps=1e-08)` |
+| `PairwiseDistance` | Distancia entre pares | `PairwiseDistance(p=2.0, eps=1e-06, keepdim=False)` |
+
+: {.apx}
+
+## Funciones de pérdida
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `SmoothL1Loss` | Pérdida lineal con centro cuadrático | `SmoothL1Loss(size_average=None, reduce=None, reduction='mean', beta=1.0)` |
+| `BCELoss` | Entropía cruzada binaria con probabilidades | `BCELoss(weight=None, size_average=None, reduce=None, reduction='mean')` |
+| `NLLLoss` | Entropía cruzada con `LogSoftmax` | `NLLLoss(weight=None, size_average=None, ignore_index=-100, reduce=None, reduction='mean')` |
+| `KLDivLoss` | Divergencia entre distribuciones | `KLDivLoss(size_average=None, reduce=None, reduction='mean', log_target=False)` |
+| `GaussianNLLLoss` | Predice media y varianza | `GaussianNLLLoss(*, full=False, eps=1e-06, reduction='mean')` |
+| `PoissonNLLLoss` | Para conteos | `PoissonNLLLoss(log_input=True, full=False, size_average=None, eps=1e-08, reduce=None, reduction='mean')` |
+| `CTCLoss` | Secuencias sin alineación | `CTCLoss(blank=0, reduction='mean', zero_infinity=False)` |
+| `TripletMarginLoss` | Aprende distancias con tres ejemplos | `TripletMarginLoss(margin=1.0, p=2.0, eps=1e-06, swap=False, size_average=None, reduce=None, reduction='mean')` |
+| `CosineEmbeddingLoss` | Acerca o separa pares | `CosineEmbeddingLoss(margin=0.0, size_average=None, reduce=None, reduction='mean')` |
+| `MarginRankingLoss` | Aprende un orden | `MarginRankingLoss(margin=0.0, size_average=None, reduce=None, reduction='mean')` |
+| `HingeEmbeddingLoss` | Pares iguales o distintos | `HingeEmbeddingLoss(margin=1.0, size_average=None, reduce=None, reduction='mean')` |
+| `MultiMarginLoss` | Margen con varias clases | `MultiMarginLoss(p=1, margin=1.0, weight=None, size_average=None, reduce=None, reduction='mean')` |
+| `MultiLabelSoftMarginLoss` | Varias etiquetas | `MultiLabelSoftMarginLoss(weight=None, size_average=None, reduce=None, reduction='mean')` |
+| `MultiLabelMarginLoss` | Varias etiquetas con margen | `MultiLabelMarginLoss(size_average=None, reduce=None, reduction='mean')` |
+| `SoftMarginLoss` | Margen logístico binario | `SoftMarginLoss(size_average=None, reduce=None, reduction='mean')` |
+
+: {.apx}
+
+## Optimizadores
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `RMSprop` | Ajusta la tasa por el cuadrado del gradiente | `RMSprop(params, lr=0.01, alpha=0.99, eps=1e-08, weight_decay=0, momentum=0, centered=False, capturable=False, foreach=None, maximize=False, differentiable=False)` |
+| `Adagrad` | Tasa que disminuye por parámetro | `Adagrad(params, lr=0.01, lr_decay=0, weight_decay=0, initial_accumulator_value=0, eps=1e-10, foreach=None, *, maximize=False, differentiable=False, fused=None)` |
+| `Adadelta` | Variante sin tasa inicial | `Adadelta(params, lr=1.0, rho=0.9, eps=1e-06, weight_decay=0, foreach=None, *, capturable=False, maximize=False, differentiable=False)` |
+| `Adamax` | `Adam` con norma máxima | `Adamax(params, lr=0.002, betas=(0.9, 0.999), eps=1e-08, weight_decay=0, foreach=None, *, maximize=False, differentiable=False, capturable=False)` |
+| `NAdam` | `Adam` con inercia de Nesterov | `NAdam(params, lr=0.002, betas=(0.9, 0.999), eps=1e-08, weight_decay=0, momentum_decay=0.004, decoupled_weight_decay=False, *, foreach=None, maximize=False, capturable=False, differentiable=False)` |
+| `RAdam` | `Adam` con inicio corregido | `RAdam(params, lr=0.001, betas=(0.9, 0.999), eps=1e-08, weight_decay=0, decoupled_weight_decay=False, *, foreach=None, maximize=False, capturable=False, differentiable=False)` |
+| `Adafactor` | Usa menos memoria | `Adafactor(params, lr=0.01, beta2_decay=-0.8, eps=(None, 0.001), d=1.0, weight_decay=0.0, *, foreach=None, maximize=False)` |
+| `ASGD` | SGD con promedio | `ASGD(params, lr=0.01, lambd=0.0001, alpha=0.75, t0=1000000.0, weight_decay=0, foreach=None, maximize=False, differentiable=False, capturable=False)` |
+| `Rprop` | Usa solo el signo del gradiente | `Rprop(params, lr=0.01, etas=(0.5, 1.2), step_sizes=(1e-06, 50), *, capturable=False, foreach=None, maximize=False, differentiable=False)` |
+| `SparseAdam` | `Adam` para gradientes dispersos | `SparseAdam(params, lr=0.001, betas=(0.9, 0.999), eps=1e-08, maximize=False)` |
+| `Muon` | Optimizador para matrices de pesos | `Muon(params, lr=0.001, weight_decay=0.1, momentum=0.95, nesterov=True, ns_coefficients=(3.4445, -4.775, 2.0315), eps=1e-07, ns_steps=5, adjust_lr_fn=None)` |
+
+: {.apx}
+
+## Variación de la tasa de aprendizaje
+
+| Nombre | Descripción | Sintaxis |
+|------------------------|------------------------------|----------------------------------------------|
+| `MultiStepLR` | Reduce en épocas dadas | `MultiStepLR(optimizer, milestones, gamma=0.1, last_epoch=-1)` |
+| `ExponentialLR` | Reduce por un factor cada época | `ExponentialLR(optimizer, gamma, last_epoch=-1)` |
+| `LinearLR` | Cambio lineal; sirve de calentamiento | `LinearLR(optimizer, start_factor=0.3333333333333333, end_factor=1.0, total_iters=5, last_epoch=-1)` |
+| `ConstantLR` | Factor constante al inicio | `ConstantLR(optimizer, factor=0.3333333333333333, total_iters=5, last_epoch=-1)` |
+| `PolynomialLR` | Reducción polinomial | `PolynomialLR(optimizer, total_iters=5, power=1.0, last_epoch=-1)` |
+| `LambdaLR` | Función propia | `LambdaLR(optimizer, lr_lambda, last_epoch=-1)` |
+| `CosineAnnealingWarmRestarts` | Coseno con reinicios | `CosineAnnealingWarmRestarts(optimizer, T_0, T_mult=1, eta_min=0.0, last_epoch=-1)` |
+| `CyclicLR` | Oscila entre dos valores | `CyclicLR(optimizer, base_lr, max_lr, step_size_up=2000, step_size_down=None, mode='triangular', gamma=1.0, scale_fn=None, scale_mode='cycle', cycle_momentum=True, base_momentum=0.8, max_momentum=0.9, last_epoch=-1)` |
+| `OneCycleLR` | Sube y baja una vez | `OneCycleLR(optimizer, max_lr, total_steps=None, epochs=None, steps_per_epoch=None, pct_start=0.3, anneal_strategy='cos', cycle_momentum=True, base_momentum=0.85, max_momentum=0.95, div_factor=25.0, final_div_factor=10000.0, three_phase=False, last_epoch=-1)` |
+| `SequentialLR` | Une varias reglas en orden | `SequentialLR(optimizer, schedulers, milestones, last_epoch=-1)` |
+| `ChainedScheduler` | Aplica varias reglas a la vez | `ChainedScheduler(schedulers, optimizer=None)` |
+
+: {.apx}

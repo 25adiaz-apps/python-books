@@ -1,0 +1,197 @@
+# Series de tiempo {#sec-ts}
+
+::: {.content-visible when-format="html"}
+[Abrir en Colab](https://colab.research.google.com/github/{{< var repo >}}/blob/main/ml/notebooks/15-ts.ipynb){.btn .btn-outline-primary .btn-sm role="button"}
+:::
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+En una serie de tiempo las observaciones dependen de las anteriores, por lo que no se pueden mezclar al azar. Hay dos caminos: modelos propios de series, como ARIMA, y modelos de regresión con valores pasados como entradas (rezagos). En ambos se compara contra una referencia sencilla, como repetir el último valor o el de la semana anterior.
+
+### `TimeSeriesSplit` {#cmd-98}
+
+```{.python .sig}
+TimeSeriesSplit(n_splits=5, *, max_train_size=None, test_size=None, gap=0)
+```
+
+Validación cruzada en la que cada parte se valida con datos posteriores a los de entrenamiento.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `n_splits` | `int` | Número de divisiones |
+| `max_train_size` | `int` | Máximo de datos de entrenamiento; con él, la ventana se desplaza |
+| `test_size` | `int` | Datos de validación por división |
+| `gap` | `int` | Datos que se omiten entre ambos |
+
+: {.params}
+
+*Aplicación.* Se usa como `cv` en cualquier búsqueda. `gap` evita la fuga cuando las entradas usan ventanas móviles o el pronóstico es a varios pasos.
+
+```{python}
+#| include: false
+%run -i _ctx/TS.py
+reset()
+```
+
+```{python}
+from sklearn.model_selection import TimeSeriesSplit
+for tr, te in TimeSeriesSplit(n_splits=3, test_size=30).split(flow):
+    print(tr[0], tr[-1], te[0], te[-1])
+```
+
+```{python}
+#| label: fig-c98
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "La validación (naranja) siempre es posterior al entrenamiento (azul). El eje empieza en el día 500"
+ax = bp.fig(w=6, h=1.9)
+for i, (tr, te) in enumerate(TimeSeriesSplit(n_splits=3, test_size=30).split(flow)):
+    ax.barh(i + 1, len(tr), color=B, alpha=.5, height=.5); ax.barh(i + 1, len(te), left=te[0], color=O, height=.5)
+ax.set_xlim(500, 740); ax.set_yticks([1, 2, 3]); bp.lab(ax, 'Tiempo (día)', 'Parte')
+```
+
+### `seasonal_decompose`, `STL` {#cmd-99}
+
+```{.python .sig}
+seasonal_decompose(x, model='additive', filt=None, period=None, two_sided=True, extrapolate_trend=0)
+STL(endog, period=None, seasonal=7, trend=None, robust=False).fit()
+```
+
+Separan una serie en tendencia, componente estacional y residuo.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `x, endog` | `list` | Serie |
+| `model` | `str` | `'additive'` suma los componentes; `'multiplicative'` los multiplica |
+| `period` | `int` | Observaciones por ciclo: 7 para datos diarios con ciclo semanal |
+| `seasonal` | `int` | Suavidad de la componente estacional, impar |
+| `trend` | `int` | Suavidad de la tendencia, impar |
+| `robust` | `bool` | Reduce el efecto de valores atípicos |
+
+: {.params}
+
+*Aplicación.* Ver el crecimiento del tránsito sin el efecto de la semana, o detectar anomalías en el residuo.
+
+```{python}
+#| include: false
+%run -i _ctx/TS.py
+reset()
+```
+
+```{python}
+#| fig-cap: "Serie original, tendencia, componente semanal y residuo"
+from statsmodels.tsa.seasonal import STL
+res = STL(flow, period=7, robust=True).fit()
+print(res.trend.iloc[[0, -1]], res.resid.std())
+res.plot()
+```
+
+### `adfuller`, `plot_acf`, `plot_pacf` {#cmd-100}
+
+```{.python .sig}
+adfuller(x, maxlag=None, regression='c', autolag='AIC', ...)
+plot_acf(x, ax=None, lags=None, *, alpha=0.05, ...)
+plot_pacf(x, ax=None, lags=None, *, alpha=0.05, ...)
+```
+
+Prueban si una serie es estacionaria y dibujan su autocorrelación total y parcial.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `maxlag` | `int` | Máximo de rezagos |
+| `regression` | `str` | `'c'` constante, `'ct'` constante y tendencia, `'n'` ninguna |
+| `autolag` | `str` | Criterio para elegir los rezagos |
+| `lags` | `int` | Rezagos que se dibujan |
+| `alpha` | `float` | Nivel de la banda de confianza |
+
+: {.params}
+
+*Aplicación.* Un valor p menor que 0.05 en `adfuller` permite rechazar la hipótesis de raíz unitaria. Las gráficas orientan la elección del orden de un modelo ARIMA y de los rezagos útiles.
+
+```{python}
+#| include: false
+%run -i _ctx/TS.py
+reset()
+```
+
+```{python}
+#| fig-cap: "Autocorrelación de los cambios diarios. Los picos en 7, 14, 21 y 28 días muestran el ciclo semanal"
+import warnings
+from statsmodels.graphics.tsaplots import plot_acf
+from statsmodels.tsa.stattools import adfuller
+with warnings.catch_warnings():
+    warnings.simplefilter('ignore')
+    result = adfuller(flow, regression='ct')
+print('p-value', result[1])
+plot_acf(flow.diff().dropna(), lags=30)
+plt.xlabel('Rezago (día)')
+plt.ylabel('Autocorrelación (-)')
+```
+
+### `ARIMA` {#cmd-101}
+
+```{.python .sig}
+ARIMA(endog, exog=None, order=(0, 0, 0), seasonal_order=(0, 0, 0, 0), trend=None, enforce_stationarity=True, enforce_invertibility=True, ...).fit()
+result.get_forecast(steps)
+```
+
+Modelo autorregresivo integrado de media móvil, con parte estacional y variables externas opcionales.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `endog` | `list` | Serie |
+| `exog` | `list` | Variables externas, que también deben conocerse en el futuro |
+| `order` | `tuple` | $(p,d,q)$: rezagos de la serie, diferencias y rezagos del error |
+| `seasonal_order` | `tuple` | $(P,D,Q,s)$: lo mismo para la parte estacional, con $s$ observaciones por ciclo |
+| `trend` | `str` | `'n'`, `'c'`, `'t'` o `'ct'` |
+| `steps` | `int` | Pasos que se pronostican |
+
+: {.params}
+
+*Aplicación.* Series cortas con un patrón regular. Da intervalos de pronóstico. Entre varios modelos con las mismas diferencias $d$ y $D$ se elige el de menor `aic`.
+
+```{python}
+#| include: false
+%run -i _ctx/TS.py
+reset()
+```
+
+```{python}
+from statsmodels.tsa.arima.model import ARIMA
+result = ARIMA(flow.iloc[:-14], order=(1, 0, 0), trend='ct',
+               seasonal_order=(1, 0, 0, 7)).fit()
+fc = result.get_forecast(14)
+print(result.aic, fc.predicted_mean.head(3))
+print(fc.conf_int().head(3))
+```
+
+```{python}
+#| label: fig-c101
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Pronóstico de las dos semanas que no se usaron en el ajuste"
+c = fc.conf_int(); k = np.arange(730)
+ax = bp.fig(w=6)
+ax.plot(k[-60:], flow.iloc[-60:], color='0.4', label='Medido'); ax.plot(k[-14:], fc.predicted_mean, color=R, label='Pronóstico')
+ax.fill_between(k[-14:], c.iloc[:, 0], c.iloc[:, 1], color=R, alpha=.15, label='Intervalo de 95 %')
+bp.lab(ax, 'Tiempo (día)', 'Caudal (m³/s)', legend=True)
+```
+
+::: {.content-visible when-format="html"}
+## Preguntas de repaso
+
+
+::: {.quiz answer="2"}
+**1.** ¿Por qué no se usa `KFold` con `shuffle=True` en una serie de tiempo?
+
+- Es más lento
+- Entrena con datos posteriores a los que valida
+
+::: {.why}
+En el uso real solo se conoce el pasado. `TimeSeriesSplit` respeta ese orden.
+:::
+:::
+:::

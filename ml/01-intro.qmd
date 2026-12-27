@@ -1,0 +1,126 @@
+# Introducción {#sec-intro}
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+Este manual reúne las clases y funciones de Python que intervienen en un proyecto de aprendizaje automático (*machine learning*, ML), desde la lectura de los datos hasta el uso del modelo entrenado. Es de carácter general. Los comandos sirven para cualquier disciplina, y en cada ficha se indican aplicaciones, con preferencia por la ingeniería civil: materiales, estructuras, geotecnia, hidrología, transporte y construcción.
+
+El orden de las secciones sigue el orden de un proyecto. Primero se cargan, limpian y exploran los datos; luego se dividen y transforman; después se ajustan modelos de regresión, clasificación o sin supervisión; y por último se evalúan, se ajustan sus hiperparámetros, se interpretan y se guardan. Las redes neuronales y las series de tiempo tienen secciones propias.
+
+## Conceptos y notación
+
+Un conjunto de datos tiene $n$ observaciones y $p$ variables de entrada (*features*). La matriz $\mathbf X$, de $n$ filas y $p$ columnas, contiene las entradas; el vector $\mathbf x_i$ es la fila $i$, y $y_i$ es el valor que se desea predecir para esa observación (*target*). Un modelo es una función $f(\mathbf x;\boldsymbol\theta)$ con parámetros $\boldsymbol\theta$, cuya predicción se escribe $\hat y_i=f(\mathbf x_i;\boldsymbol\theta)$. Entrenar consiste en hallar los parámetros que reducen una función de pérdida sobre los datos de entrenamiento.
+
+Los hiperparámetros, en cambio, no se obtienen del ajuste. Los fija el usuario antes de entrenar, como la profundidad de un árbol o la tasa de aprendizaje, y se eligen por validación (Sección [-@sec-tun]).
+
+En el código, `X` es la matriz de entradas, `y` el vector de salidas, y los sufijos `_train` y `_test` indican los datos de entrenamiento y de prueba.
+
+## Organización de las fichas
+
+Cada ficha contiene la sintaxis, qué hace el comando, una tabla con sus parámetros principales, cuándo y cómo se aplica, y un ejemplo. Los valores que aparecen en la sintaxis son los valores por defecto de la versión instalada. Los puntos suspensivos indican que hay más parámetros, de uso poco frecuente. Un asterisco solo dentro de los paréntesis significa que los parámetros que siguen se escriben con su nombre. Los tipos son `int` (entero), `float` (real), `str` (texto), `bool` (lógico) y `list` (lista o arreglo).
+
+El Apéndice [-@sec-ap-sk] resume las demás clases y funciones públicas de scikit-learn y el Apéndice [-@sec-ap-pt] los demás módulos de PyTorch. El índice alfabético del final da la página de cada ficha.
+
+## Librerías y versiones
+
+| Librería | Versión | Uso |
+|------------------|----------|-------------------------------------------------------------------------|
+| NumPy | 2.5 | Arreglos y álgebra lineal |
+| pandas | 3.0 | Tablas de datos: lectura, limpieza y combinación |
+| Matplotlib, seaborn | 3.11, 0.13 | Gráficas |
+| scikit-learn | 1.9 | Preparación, modelos clásicos, evaluación y selección |
+| XGBoost, LightGBM | 3.5, 4.7 | Árboles con refuerzo de gradiente |
+| imbalanced-learn | 0.14 | Clases desbalanceadas |
+| Optuna | 5.1 | Búsqueda de hiperparámetros |
+| SHAP | 0.54 | Interpretación de modelos |
+| statsmodels | 0.15 | Regresión con inferencia y series de tiempo |
+| PyTorch | 2.16 | Redes neuronales |
+| Keras | 3.16 | Redes neuronales con una interfaz de alto nivel |
+| joblib | 1.6 | Guardar modelos y cálculo en paralelo |
+
+: Librerías utilizadas {#tbl-lib}
+
+Todos los ejemplos se ejecutaron con esas versiones sobre Python 3.13. La sintaxis se tomó de las propias librerías instaladas [@docs] y se comparó de forma automática con cada ficha. En versiones distintas pueden cambiar algunos nombres o valores por defecto; la Sección [-@sec-err] señala los cambios recientes que más afectan a códigos antiguos.
+
+```{#lst-x10 .bash lst-cap="Instalación e importación"}
+# Installation (terminal)
+# python -m pip install numpy pandas matplotlib seaborn scikit-learn
+# python -m pip install xgboost lightgbm imbalanced-learn optuna shap
+# python -m pip install statsmodels torch keras joblib
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import sklearn
+print(sklearn.__version__)
+```
+
+## Datos de los ejemplos
+
+Los ejemplos usan dos conjuntos sintéticos creados para este documento, que no representan mediciones reales. El primero contiene mezclas de concreto y su resistencia a compresión, y es un problema de regresión. El segundo contiene condiciones de suelo y si ocurrió licuación, y es un problema de clasificación. Como la relación que genera los datos es conocida, se puede comprobar si un modelo la recupera. El Listado [-@lst-data] los define y el Listado [-@lst-base] prepara las variables que suponen las fichas.
+
+```{#lst-data .python lst-cap="Datos sintéticos (ml_data.py)"}
+import numpy as np
+import pandas as pd
+
+
+def concrete_data(n=600, seed=0):
+    """Synthetic compressive strength of concrete (MPa)."""
+    rng = np.random.default_rng(seed)
+    df = pd.DataFrame({
+        'cement': rng.uniform(200, 500, n),        # kg/m3
+        'water': rng.uniform(140, 220, n),         # kg/m3
+        'fly_ash': rng.uniform(0, 150, n),         # kg/m3
+        'aggregate': rng.uniform(1600, 1900, n),   # kg/m3
+        'age': rng.choice([3., 7., 14., 28., 56., 90.], n),   # days
+        'curing': rng.choice(['moist', 'air', 'steam'], n)})
+    w_b = df['water'] / (df['cement'] + 0.4 * df['fly_ash'])
+    factor = df['curing'].map({'moist': 1.0, 'air': 0.85, 'steam': 0.95})
+    df['strength'] = (120 / 8 ** w_b * df['age'] / (4 + 0.85 * df['age'])
+                      * factor + rng.normal(0, 2.5, n))
+    return df
+
+
+def liquefaction_data(n=800, seed=0):
+    """Synthetic soil liquefaction cases (1 = liquefied)."""
+    rng = np.random.default_rng(seed)
+    df = pd.DataFrame({
+        'n_spt': rng.uniform(2, 40, n),            # blow count
+        'csr': rng.uniform(0.05, 0.45, n),         # cyclic stress ratio
+        'fines': rng.uniform(0, 40, n),            # fines content, %
+        'depth': rng.uniform(2, 20, n)})           # m
+    resistance = 0.08 + 0.011 * df['n_spt'] + 0.001 * df['fines']
+    margin = df['csr'] - resistance + rng.normal(0, 0.04, n)
+    df['liquefied'] = (margin > 0).astype(int)
+    return df
+```
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+```{python}
+#| lst-label: lst-base
+#| lst-cap: "Código base que suponen los ejemplos"
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+from ml_data import concrete_data, liquefaction_data
+
+# regression: concrete strength
+df = concrete_data()
+num = ['cement', 'water', 'fly_ash', 'aggregate', 'age']
+X, y = df[num], df['strength']
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=0)
+
+# classification: soil liquefaction
+soil = liquefaction_data()
+Xc, yc = soil.drop(columns='liquefied'), soil['liquefied']
+Xc_train, Xc_test, yc_train, yc_test = train_test_split(
+    Xc, yc, test_size=0.2, stratify=yc, random_state=0)
+```

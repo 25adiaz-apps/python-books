@@ -1,0 +1,580 @@
+# Extracción de respuestas {#sec-out}
+
+::: {.content-visible when-format="html"}
+[Abrir en Colab](https://colab.research.google.com/github/{{< var repo >}}/blob/main/opensees/notebooks/11-out.ipynb){.btn .btn-outline-primary .btn-sm role="button"}
+:::
+
+```{python}
+#| include: false
+%run -i _ctx/setup.ipy
+```
+
+Las respuestas se leen de dos formas. Los comandos de esta sección devuelven el valor del último paso convergido y se llaman dentro del ciclo de `analyze`. Los registradores (`recorder`) escriben la historia en un archivo. En estudios de vehículo–puente se prefiere la lectura directa, porque la deflexión bajo la rueda se necesita en cada paso.
+
+La Tabla [-@tbl-sen] indica cómo se obtiene cada señal.
+
+| Señal | Cómo se obtiene |
+|-------------------------------------|---------------------------------------------------------------|
+| Aceleración de la carrocería (teléfono) | `nodeAccel(body, dof)` |
+| Aceleración del eje | `nodeAccel(axle, dof)` |
+| Deflexión en el punto de contacto | $\mathbf N\,\mathbf u_e$ con `nodeDisp` de los dos nodos del elemento |
+| Aceleración en el punto de contacto | Segunda derivada en el tiempo de $y_c(t)$, ecuación ([-@eq-mat]) |
+| Fuerza de contacto | Ecuación ([-@eq-fc]), o `eleForce` del resorte de la llanta más el peso |
+| Aceleración de un sensor fijo en el puente | `nodeAccel(node, dof)` |
+| Deformación unitaria en una viga | `sectionDeformation`, o $\varepsilon=\kappa\,y$ con la curvatura $\kappa$ y la distancia $y$ al eje neutro |
+| Frecuencias y formas modales | `eigen` y `nodeEigenvector` |
+
+: Señales de interés y forma de obtenerlas {#tbl-sen}
+
+## Respuesta de los nodos
+
+### `nodeDisp`, `nodeVel`, `nodeAccel` {#cmd-96}
+
+```{.python .sig}
+nodeDisp(nodeTag, <dof>)
+nodeVel(nodeTag, <dof>)
+nodeAccel(nodeTag, <dof>)
+```
+
+Devuelven el desplazamiento, la velocidad o la aceleración de un nodo.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `nodeTag` | `int` | Nodo |
+| `dof` | `int` | GDL; si se omite, devuelve una lista con todos (opcional) |
+
+: {.params}
+
+*Aplicación.* Son las funciones centrales para obtener señales. La aceleración no incluye la gravedad; un acelerómetro real en reposo registra $g$, que se elimina al quitar la media.
+
+```{python}
+#| include: false
+%run -i _ctx/V2t.py
+reset()
+```
+
+```{python}
+uy = ops.nodeDisp(2, 2)
+ay = ops.nodeAccel(2, 2)
+all_dofs = ops.nodeDisp(2)
+print('uy =', uy, ' ay =', ay)
+print('all DOFs:', all_dofs)
+```
+
+```{python}
+#| label: fig-c96
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Deflexión en el instante actual, leída con `nodeDisp` en los cinco nodos"
+of.deflected()
+```
+
+### `nodeResponse` {#cmd-97}
+
+```{.python .sig}
+nodeResponse(nodeTag, dof, responseID)
+```
+
+Devuelve una respuesta nodal según su código.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `nodeTag, dof` | `int` | Nodo y GDL |
+| `responseID` | `int` | 1 desplazamiento, 2 velocidad, 3 aceleración, 4 desplazamiento incremental, 5 su variación en la iteración, 6 reacción, 7 fuerza desequilibrada, 8 fuerzas de Rayleigh |
+
+: {.params}
+
+*Aplicación.* Es práctico para recorrer varias respuestas en un ciclo.
+
+```{python}
+#| include: false
+%run -i _ctx/V2t.py
+reset()
+```
+
+```{python}
+a = ops.nodeResponse(2, 2, 3)
+print(a, ops.nodeAccel(2, 2))
+```
+
+```{python}
+#| label: fig-c97
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "El código elige la respuesta. El resultado con 3 es igual al de `nodeAccel`"
+bp.branches('nodeResponse', ['1: desplazamiento', '2: velocidad', '3: aceleración'], 'Un valor')
+```
+
+### `nodeEigenvector` {#cmd-98}
+
+```{.python .sig}
+nodeEigenvector(nodeTag, eigenvector, <dof>)
+```
+
+Devuelve la forma modal en un nodo.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `nodeTag` | `int` | Nodo |
+| `eigenvector` | `int` | Número del modo |
+| `dof` | `int` | GDL (opcional) |
+
+: {.params}
+
+*Aplicación.* Forma modal de referencia para compararla con la identificada desde el vehículo.
+
+```{python}
+#| include: false
+%run -i _ctx/V2.py
+reset()
+```
+
+```{python}
+ops.eigen(2)
+phi1 = np.array([ops.nodeEigenvector(n, 1, 2) for n in range(1, 6)])
+phi1 = phi1 / phi1[np.argmax(np.abs(phi1))]
+print(phi1.round(3))
+```
+
+```{python}
+#| label: fig-c98
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Primera forma modal normalizada a 1"
+ax = bp.fig(w=5, h=2.3); s = np.linspace(0, 4, 100); ax.plot(s, np.sin(np.pi * s / 4), color='0.7', lw=3, label='Teoría'); ax.plot(range(5), phi1, 'o', label='nodeEigenvector'); bp.lab(ax, 'Posición (m)', 'Amplitud (-)', legend=True)
+```
+
+### `reactions`, `nodeReaction` {#cmd-99}
+
+```{.python .sig}
+reactions(<'-dynamic'>, <'-rayleigh'>)
+nodeReaction(nodeTag, <dof>)
+```
+
+`reactions` calcula las reacciones y `nodeReaction` las devuelve.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `-dynamic` | `str` | Incluye las fuerzas de inercia |
+| `-rayleigh` | `str` | Incluye las fuerzas de amortiguamiento de Rayleigh |
+| `nodeTag, dof` | `int` | Nodo y GDL |
+
+: {.params}
+
+*Aplicación.* Pesaje en movimiento a partir de las reacciones, verificación del equilibrio y fuerza en la base de la llanta cuando su movimiento es impuesto. `reactions` se llama en cada paso antes de `nodeReaction`.
+
+```{python}
+#| include: false
+%run -i _ctx/V2t.py
+reset()
+```
+
+```{python}
+ops.reactions('-dynamic', '-rayleigh')
+R1 = ops.nodeReaction(1, 2)
+R2 = ops.nodeReaction(5, 2)
+print(R1, R2)
+```
+
+```{python}
+#| label: fig-c99
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Reacciones dinámicas con 10 kN aplicados de golpe en el nodo 2. Las líneas de puntos son los valores estáticos"
+r1 = [0]; r5 = [0]
+for _ in range(200):
+    ops.analyze(1, .0005); ops.reactions('-dynamic', '-rayleigh'); r1.append(ops.nodeReaction(1, 2) / 1e3); r5.append(ops.nodeReaction(5, 2) / 1e3)
+ax = bp.fig(w=5.5, h=2.4); ax.plot(np.arange(201) * .5, r1, label='Nodo 1'); ax.plot(np.arange(201) * .5, r5, label='Nodo 5'); ax.axhline(7.5, color=B, ls=':'); ax.axhline(2.5, color=R, ls=':'); bp.lab(ax, 'Tiempo (ms)', 'Reacción (kN)', legend=True)
+```
+
+### `nodeCoord`, `nodeMass`, `nodeDOFs`, `nodeBounds`, `nodeUnbalance` {#cmd-100}
+
+```{.python .sig}
+nodeCoord(nodeTag, <dim>)
+nodeMass(nodeTag, <dof>)
+nodeDOFs(nodeTag)
+nodeBounds()
+nodeUnbalance(nodeTag, <dof>)
+```
+
+Devuelven datos del nodo: coordenadas, masa, números de ecuación, límites del modelo y fuerza desequilibrada.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `nodeTag` | `int` | Nodo |
+| `dim` | `int` | Coordenada: 1, 2 o 3 (opcional) |
+| `dof` | `int` | GDL (opcional) |
+
+: {.params}
+
+*Aplicación.* `nodeCoord` permite ubicar el elemento bajo la rueda. `nodeDOFs` relaciona un GDL con su fila en las matrices de `printA`; el valor $-1$ indica un GDL restringido.
+
+```{python}
+#| include: false
+%run -i _ctx/V2t.py
+reset()
+```
+
+```{python}
+x = [ops.nodeCoord(n, 1) for n in ops.getNodeTags()]
+eqn = ops.nodeDOFs(2)
+print('x:', x)
+print('equations of node 2:', eqn)
+```
+
+```{python}
+#| label: fig-c100
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Modelo consultado. Las coordenadas y los números de ecuación se leen de estos nodos"
+of.model()
+```
+
+## Respuesta de los elementos y secciones
+
+### `eleForce`, `eleDynamicalForce` {#cmd-101}
+
+```{.python .sig}
+eleForce(eleTag, <dof>)
+eleDynamicalForce(eleTag, <dof>)
+```
+
+Devuelven las fuerzas del elemento en ejes globales; la segunda incluye inercia y amortiguamiento.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `eleTag` | `int` | Elemento |
+| `dof` | `int` | Componente: primero los GDL del nodo I y luego los del J (opcional) |
+
+: {.params}
+
+*Aplicación.* Fuerza en la suspensión, en la llanta y en los apoyos.
+
+```{python}
+#| include: false
+%run -i _ctx/V2t.py
+reset()
+```
+
+```{python}
+f = ops.eleForce(1)
+print(np.round(f, 1))
+```
+
+```{python}
+#| label: fig-c101
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Orden de las fuerzas del elemento, en ejes globales"
+of.beam_dofs('una fuerza por cada GDL')
+```
+
+### `eleResponse` {#cmd-102}
+
+```{.python .sig}
+eleResponse(eleTag, *args)
+```
+
+Devuelve cualquier respuesta que el elemento reconozca, con los mismos argumentos de un `recorder`.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `eleTag` | `int` | Elemento |
+| `args` | `str` | Depende del elemento: `'force'`, `'localForce'`, `'deformation'`, `'section', '1', 'force'`, `'section', '1', 'fiber', 'y', 'z', 'stressStrain'` |
+
+: {.params}
+
+*Aplicación.* Esfuerzo y deformación en una fibra, por ejemplo donde hay una galga extensométrica. Los números se escriben como texto. Una respuesta no reconocida devuelve una lista vacía.
+
+```{python}
+#| include: false
+%run -i _ctx/V2t.py
+reset()
+```
+
+```{python}
+ops.element('forceBeamColumn', 30, 1, 2, 1, 1)
+M = ops.eleResponse(30, 'section', '3', 'force')
+local = ops.eleResponse(1, 'localForce')
+print('M:', M)
+print('local:', np.round(local, 1))
+```
+
+```{python}
+#| label: fig-c102
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "`localForce` da las fuerzas en los extremos. `section` da la fuerza en un punto de integración (cruces)"
+of.beam_dofs('sección 3 de 5', points=[0, .173, .5, .827, 1])
+```
+
+### `basicForce`, `basicDeformation`, `basicStiffness` {#cmd-103}
+
+```{.python .sig}
+basicForce(eleTag)
+basicDeformation(eleTag)
+basicStiffness(eleTag)
+```
+
+Devuelven fuerzas, deformaciones y rigidez de una viga en su sistema básico, sin movimientos de cuerpo rígido.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `eleTag` | `int` | Elemento de viga |
+
+: {.params}
+
+*Aplicación.* En 2D el sistema básico tiene tres componentes: fuerza axial y los momentos en los dos extremos.
+
+```{python}
+#| include: false
+%run -i _ctx/V2t.py
+reset()
+```
+
+```{python}
+q = ops.basicForce(1)
+print(np.round(q, 1))
+```
+
+```{python}
+#| label: fig-c103
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Fuerzas básicas: la axial y los dos momentos de extremo"
+ax = of.blank(5.5, 1.3); ax.plot([0, 4], [0, 0], color=B, lw=4); of.pin(ax, 0, 0); of.roller(ax, 4, 0); of.arrow(ax, (4.1, 0), (4.8, 0), R); ax.text(4.5, .12, '$N$'); of.arrow(ax, (-.25, -.25), (-.1, .35), G, rad=-.7); ax.text(-.6, .05, '$M_I$'); of.arrow(ax, (3.75, -.3), (3.8, .35), G, rad=.7); ax.text(3.75, .42, '$M_J$'); ax.set_xlim(-.8, 5); ax.set_ylim(-.45, .7)
+```
+
+### `sectionForce`, `sectionDeformation`, `sectionStiffness`, `sectionLocation`, `sectionWeight` {#cmd-104}
+
+```{.python .sig}
+sectionForce(eleTag, secNum, dof)
+sectionDeformation(eleTag, secNum, dof)
+sectionStiffness(eleTag, secNum)
+sectionFlexibility(eleTag, secNum)
+sectionLocation(eleTag, secNum)
+sectionWeight(eleTag, secNum)
+```
+
+Devuelven la respuesta en un punto de integración de una viga con secciones.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `eleTag` | `int` | Elemento de viga |
+| `secNum` | `int` | Punto de integración, desde 1 |
+| `dof` | `int` | Componente de la sección; en 2D: 1 axial, 2 momento o curvatura |
+
+: {.params}
+
+*Aplicación.* La curvatura (`dof` = 2) multiplicada por la distancia al eje neutro da la deformación unitaria que mide una galga.
+
+```{python}
+#| include: false
+%run -i _ctx/V2t.py
+reset()
+```
+
+```{python}
+ops.element('forceBeamColumn', 30, 1, 2, 1, 1)
+kappa = ops.sectionDeformation(30, 3, 2)
+x = ops.sectionLocation(30, 3)
+print('curvature:', kappa, ' location (m):', x)
+```
+
+```{python}
+#| label: fig-c104
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Punto de integración consultado en el elemento 30"
+of.beam_dofs('sección 3', points=[.5])
+```
+
+## Registradores
+
+### `recorder 'Node'` y `'EnvelopeNode'` {#cmd-105}
+
+```{.python .sig}
+recorder('Node', '-file', filename, <'-precision', nSD>, <'-time'>, <'-dT', deltaT>, <'-closeOnWrite'>, '-node', *nodeTags, '-dof', *dofs, respType)
+recorder('EnvelopeNode', '-file', filename, <opciones>, '-node', *nodeTags, '-dof', *dofs, respType)
+```
+
+Escribe en un archivo la historia de los nodos en cada paso, o solo su mínimo, máximo y máximo absoluto.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `filename` | `str` | Archivo de salida; `'-xml'` y `'-binary'` cambian el formato |
+| `nSD` | `int` | Cifras significativas; por defecto 6 |
+| `'-time'` | `str` | Agrega el tiempo como primera columna |
+| `deltaT` | `float` | Intervalo de registro (opcional) |
+| `nodeTags` | `list` | Nodos; también `'-nodeRange', inicio, fin` o `'-region', tag` |
+| `dofs` | `list` | GDL registrados |
+| `respType` | `str` | `'disp'`, `'vel'`, `'accel'`, `'incrDisp'`, `'reaction'`, `'rayleighForces'` o `'eigen i'` |
+
+: {.params}
+
+*Aplicación.* Sensores fijos en el puente. Con 6 cifras se pueden perder vibraciones pequeñas montadas sobre una deflexión grande; se recomienda `'-precision', 12`. El archivo queda completo después de `wipe()` o `remove('recorders')`.
+
+```{python}
+#| include: false
+%run -i _ctx/V2t.py
+reset()
+```
+
+```{python}
+ops.recorder('Node', '-file', 'acc.txt', '-precision', 12, '-time',
+             '-node', 2, '-dof', 2, 'accel')
+for _ in range(100):
+    ops.analyze(1, 0.001)
+ops.remove('recorders')
+data = np.loadtxt('acc.txt')
+print(data.shape)
+```
+
+```{python}
+#| label: fig-c105
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Contenido del archivo: tiempo en la primera columna y aceleración en la segunda"
+ax = bp.fig(w=5.5, h=2.4); ax.plot(data[:, 0], data[:, 1]); bp.lab(ax, 'Tiempo (s)', 'Aceleración (m/s²)')
+```
+
+### `recorder 'Element'` y `'EnvelopeElement'` {#cmd-106}
+
+```{.python .sig}
+recorder('Element', '-file', filename, <'-precision', nSD>, <'-time'>, <'-dT', deltaT>, '-ele', *eleTags, *args)
+recorder('EnvelopeElement', '-file', filename, <opciones>, '-ele', *eleTags, *args)
+```
+
+Escribe la historia o la envolvente de una respuesta de elemento.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `filename, nSD, deltaT` | – | Igual que en el registrador de nodos |
+| `eleTags` | `list` | Elementos; también `'-eleRange', inicio, fin` o `'-region', tag` |
+| `args` | `str` | Respuesta pedida, igual que en `eleResponse` |
+
+: {.params}
+
+*Aplicación.* Momentos, cortantes y esfuerzos para rangos de fatiga o factores de amplificación dinámica.
+
+```{python}
+#| include: false
+%run -i _ctx/V2t.py
+reset()
+```
+
+```{python}
+ops.recorder('Element', '-file', 'force.txt', '-time',
+             '-ele', 1, 2, 'localForce')
+for _ in range(100):
+    ops.analyze(1, 0.001)
+ops.remove('recorders')
+data = np.loadtxt('force.txt')
+print(data.shape)
+```
+
+```{python}
+#| label: fig-c106
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Momentos leídos del archivo. Después del tiempo hay seis columnas por elemento"
+ax = bp.fig(w=5.5, h=2.4); ax.plot(data[:, 0], data[:, 6] / 1e3, label='Elemento 1, momento en J'); ax.plot(data[:, 0], data[:, 12] / 1e3, label='Elemento 2, momento en J'); bp.lab(ax, 'Tiempo (s)', 'Momento (kN m)', legend=True)
+```
+
+### `recorder 'PVD'` y `record` {#cmd-107}
+
+```{.python .sig}
+recorder('PVD', filename, <'-precision', precision>, <'-dT', dT>, *res)
+record()
+```
+
+`PVD` guarda el modelo y sus respuestas para ParaView. `record` obliga a registrar el estado actual.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `filename` | `str` | Nombre del archivo y de su carpeta, que debe existir |
+| `precision` | `int` | Cifras (opcional) |
+| `dT` | `float` | Intervalo de registro (opcional) |
+| `res` | `list` | `'disp'`, `'vel'`, `'accel'`, `'reaction'`, `'mass'`, `'eigen'`, entre otras |
+
+: {.params}
+
+*Aplicación.* Animaciones del tablero mientras pasa el vehículo. `record` se usa para guardar el estado en $t=0$ o las formas modales después de `eigen`.
+
+```{python}
+#| include: false
+%run -i _ctx/V2t.py
+reset()
+```
+
+```{python}
+import os
+os.makedirs('bridge', exist_ok=True)
+ops.recorder('PVD', 'bridge', 'disp')
+ops.record()
+print(sorted(os.listdir('bridge'))[:3])
+```
+
+```{python}
+#| label: fig-c107
+#| code-fold: true
+#| code-summary: "Código de la figura"
+#| fig-cap: "Del modelo a la visualización en ParaView"
+bp.flow(['recorder', 'record o\nanalyze', 'Carpeta con\narchivos .vtu', 'ParaView'], ['formato PVD', 'guarda un paso', 'uno por paso', 'animación 3D'], w=6)
+```
+
+## Visualización con opsvis
+
+### `opsvis` {#cmd-108}
+
+```{.python .sig}
+opsvis.plot_model(<node_labels>, <element_labels>)
+opsvis.plot_mode_shape(modeNo, <sfac>)
+opsvis.plot_defo(<sfac>)
+opsvis.section_force_diagram_2d(sf_type, <sfac>)
+opsvis.plot_fiber_section(fib_sec_list)
+```
+
+Dibuja con Matplotlib el modelo activo, sus modos, la deformada, los diagramas de fuerzas y las secciones de fibras.
+
+| Parámetro | Tipo | Significado |
+|---------------------------|------------|-------------------------------------------------------------|
+| `node_labels, element_labels` | `int` | 1 muestra los tags, 0 los oculta |
+| `modeNo` | `int` | Modo que se dibuja, después de `eigen` |
+| `sfac` | `float` | Factor de escala; se calcula solo si se omite |
+| `sf_type` | `str` | `'N'`, `'V'` o `'M'` |
+| `fib_sec_list` | `list` | Comandos de la sección escritos como listas |
+
+: {.params}
+
+*Aplicación.* Revisar la geometría y los apoyos antes de analizar evita la mayoría de los errores de modelado. Es una librería aparte.
+
+```{python}
+#| include: false
+%run -i _ctx/V2.py
+reset()
+```
+
+```{python}
+#| fig-cap: "Modelo y primer modo dibujados con opsvis"
+import opsvis
+ops.eigen(2)
+opsvis.plot_model()
+opsvis.plot_mode_shape(1)
+```
+
+::: {.content-visible when-format="html"}
+## Preguntas de repaso
+
+
+::: {.quiz answer="2"}
+**1.** Se usa `UniformExcitation`. `nodeAccel` devuelve la aceleración
+
+- Absoluta
+- Relativa al suelo
+
+::: {.why}
+Para la absoluta se suma la aceleración del suelo.
+:::
+:::
+:::
