@@ -1,0 +1,10 @@
+flowchart TD
+  A[¿Hay una salida conocida?] -->|No| B[¿Qué se busca?]
+  A -->|Sí| C[¿La salida es un número?]
+  B -->|Grupos| D[KMeans, HDBSCAN]
+  B -->|Menos variables| E[PCA]
+  B -->|Datos raros| F[IsolationForest]
+  C -->|Sí| G[¿Son datos en tabla?]
+  C -->|No, una clase| H[LogisticRegression, luego XGBClassifier]
+  G -->|Sí| I[Ridge, luego XGBRegressor]
+  G -->|No, señales o imágenes| J[Red convolucional]

@@ -92,13 +92,15 @@ def regions(ax, clf, X, y, names, title=None):
     ax.grid(False); lab(ax, *names, title)
 
 
-# interactive figures (Plotly), shown only in the web version
+# interactive figures (Plotly), drawn by the web page of the book or by Colab
 
 def show(f, h=380):
-    from IPython.display import HTML, display
+    import sys
     f.update_layout(template='simple_white', height=h, margin=dict(l=60, r=20, t=45, b=50), font=dict(family='serif', size=13),
                     colorway=[B, R, G, O, K], legend=dict(orientation='h', y=1.12))
-    display(HTML('<script>window._d = window.define; window.define = undefined;</script><script src="plotly.min.js"></script><script>window.define = window._d;</script>' + f.to_html(include_plotlyjs=False, full_html=False, auto_play=False, config={'displaylogo': False, 'responsive': True})))
+    # the Plotly figure data goes into the notebook output; MyST renders it as an interactive figure
+    renderer = 'colab' if 'google.colab' in sys.modules else 'plotly_mimetype'
+    f.show(renderer=renderer, config={'displaylogo': False, 'responsive': True})
 
 
 def slider(frames, names, label, active=0, play=False, h=400, ms=60, **layout):

@@ -22,14 +22,39 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: quarto-dev/quarto-actions/setup@v2
+      - uses: actions/setup-node@v4
         with:
-          version: 1.11.10
-      # Results stored in _freeze are used, so no Python packages are needed here.
-      # Run "quarto render" locally and commit _freeze after editing a chapter.
-      - run: quarto render ml --to live-html
-      - run: quarto render opensees --to live-html
-      - run: cp site/index.html _site/index.html
+          node-version: 22
+      - uses: typst-community/setup-typst@v4
+        with:
+          typst-version: 0.14.2   # mystmd 1.15 writes math for Typst 0.14
+      - run: npm install -g mystmd@1.15.0
+      # The chapters are notebooks that already contain their outputs, so no Python is needed here.
+      # Run a chapter in Jupyter and commit it after editing it.
+      - name: Book ml
+        working-directory: ml
+        env:
+          BASE_URL: /python-books/ml
+        run: |
+          myst build --pdf
+          myst build --html
+      - name: Book opensees
+        working-directory: opensees
+        env:
+          BASE_URL: /python-books/opensees
+        run: |
+          myst build --pdf
+          myst build --html
+      - name: Landing page
+        working-directory: site
+        env:
+          BASE_URL: /python-books
+        run: myst build --html
+      - name: Join the three sites
+        run: |
+          cp -r site/_build/html _site
+          cp -r ml/_build/html _site/ml
+          cp -r opensees/_build/html _site/opensees
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

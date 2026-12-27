@@ -1,0 +1,14 @@
+version: 1
+project:
+  title: Libros de Python para ingeniería
+  github: https://github.com/25adiaz-apps/python-books
+  toc:
+    - file: index.md
+site:
+  template: book-theme
+  title: Libros de Python para ingeniería
+  options:
+    logo_text: Libros de Python para ingeniería
+    hide_toc: true
+    hide_outline: true
+    hide_footer_links: true

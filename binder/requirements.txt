@@ -1,0 +1,24 @@
+# Environment of the "Run" button (mybinder.org): libraries of both books
+--extra-index-url https://download.pytorch.org/whl/cpu
+EMD-signal==1.10.16
+PyWavelets==1.10.0
+imbalanced-learn==0.14.2
+joblib==1.6.0
+keras==3.16.0
+lightgbm==4.7.0
+matplotlib==3.11.2
+numpy==2.5.3
+openpyxl==3.1.5
+openseespy==3.8.0.0
+opsvis==1.4.2
+optuna==5.1.0
+pandas==3.0.5
+plotly==7.3.0
+scikit-learn==1.9.1
+scipy==1.18.1
+seaborn==0.13.2
+shap==0.54.1
+statsmodels==0.15.0
+vmdpy==0.2
+xgboost==3.5.0
+torch==2.16.0+cpu

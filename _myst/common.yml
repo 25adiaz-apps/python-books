@@ -1,0 +1,43 @@
+# Settings shared by the two books (each book's myst.yml extends this file).
+# Paths are relative to the book folder (ml/ or opensees/).
+version: 1
+project:
+  github: https://github.com/25adiaz-apps/python-books
+  plugins:
+    - ../_myst/es.mjs
+  # OpenSees prints notices to stderr and matplotlib returns objects such as
+  # "Text(0, 0.5, ...)"; neither is part of the results
+  settings:
+    output_stderr: remove
+    output_matplotlib_strings: remove
+  # "Run" button in the pages: Jupyter kernels from mybinder.org,
+  # built from binder/requirements.txt of the repository
+  jupyter:
+    binder:
+      repo: 25adiaz-apps/python-books
+  numbering:
+    title: true
+    headings: true
+    heading_3: false
+    heading_4: false
+    heading_5: false
+    heading_6: false
+    heading_1:
+      template: Capítulo %s
+    heading_2:
+      template: Sección %s
+    figure:
+      template: Figura %s
+    table:
+      template: Tabla %s
+    equation:
+      template: Ecuación (%s)
+    code:
+      template: Listado %s
+site:
+  template: book-theme
+  options:
+    style: ../_myst/book.css
+    outline_maxdepth: 3
+  parts:
+    primary_sidebar_footer: ../_myst/sidebar.md

@@ -1,7 +1,9 @@
+_build/
 _site/
-.quarto/
+exports/
+.venv/
 __pycache__/
-*.quarto_ipynb*
+.ipynb_checkpoints/
 /*/scatter.pdf
 /*/concrete.csv
 /*/model.joblib
@@ -10,5 +12,3 @@ __pycache__/
 /*/acc.txt
 /*/force.txt
 /*/bridge/
-/*/index_files/
-/*/*_files/

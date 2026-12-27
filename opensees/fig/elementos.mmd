@@ -1,0 +1,13 @@
+flowchart TD
+  A[¿Qué parte se modela?] --> B[Viga o pila]
+  A --> C[Losa]
+  A --> D[Cable o barra]
+  A --> E[Apoyo, suspensión o llanta]
+  B --> F[¿Permanece elástica?]
+  F -->|Sí| G[elasticBeamColumn]
+  F -->|No| H[forceBeamColumn con sección de fibras]
+  C --> I[ShellMITC4]
+  D --> J[¿Pesa y cuelga?]
+  J -->|Sí| K[CatenaryCable]
+  J -->|No| L[Truss]
+  E --> M[zeroLength]

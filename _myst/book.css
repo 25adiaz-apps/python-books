@@ -1,0 +1,11 @@
+/* Signature of each command (code blocks with class "sig") */
+.sig { border-left: 3px solid #c77d0a; }
+
+/* Figures drawn on white paper keep a white background in dark mode */
+.figpaper img, figure img[src$=".svg"] { background: #fff; border-radius: 4px; }
+
+/* Alphabetical index of commands in columns */
+.cmdindex ul { columns: 18rem auto; list-style: none; padding-left: 0; font-size: .9rem; }
+
+/* Long signatures inside tables wrap instead of widening the page */
+table td code, table th code { white-space: normal; overflow-wrap: anywhere; }

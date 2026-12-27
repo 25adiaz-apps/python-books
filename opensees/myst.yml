@@ -1,0 +1,44 @@
+version: 1
+extends:
+  - ../_myst/common.yml
+project:
+  title: Simulación vehículo–puente con OpenSeesPy
+  subtitle: Modelado de puentes y vehículos, y procesamiento de señales en Python
+  authors:
+    - name: Amilcar Diaz Garcia
+  bibliography:
+    - references.bib
+  exports:
+    - id: pdf
+      format: typst
+      template: plain_typst_book
+      output: exports/Libro_vehiculo-puente_OpenSeesPy.pdf
+  downloads:
+    - id: pdf
+      title: Libro en PDF
+  toc:
+    - file: index.ipynb
+    - file: 01-intro.ipynb
+    - file: 02-flujo.ipynb
+    - file: 03-modelo.ipynb
+    - file: 04-mat.ipynb
+    - file: 05-sec.ipynb
+    - file: 06-ele.ipynb
+    - file: 07-amort.ipynb
+    - file: 08-carga.ipynb
+    - file: 09-veh.ipynb
+    - file: 10-ana.ipynb
+    - file: 11-out.ipynb
+    - file: 12-util.ipynb
+    - file: 13-sig.ipynb
+    - file: 14-ej.ipynb
+    - file: 15-err.ipynb
+    - title: Apéndices
+      children:
+        - file: 16-ops.ipynb
+        - file: 17-sci.ipynb
+    - file: 99-indice.ipynb
+site:
+  title: Simulación vehículo–puente con OpenSeesPy
+  options:
+    logo_text: Simulación vehículo–puente con OpenSeesPy

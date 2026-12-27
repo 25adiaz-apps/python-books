@@ -1,0 +1,47 @@
+version: 1
+extends:
+  - ../_myst/common.yml
+project:
+  title: Aprendizaje automático en Python
+  subtitle: Del manejo de datos a las redes neuronales, con aplicaciones en ingeniería
+  authors:
+    - name: Amilcar Diaz Garcia
+  bibliography:
+    - references.bib
+  exports:
+    - id: pdf
+      format: typst
+      template: plain_typst_book
+      output: exports/Libro_machine_learning_Python.pdf
+  downloads:
+    - id: pdf
+      title: Libro en PDF
+  toc:
+    - file: index.ipynb
+    - file: 01-intro.ipynb
+    - file: 02-flujo.ipynb
+    - file: 03-pd.ipynb
+    - file: 04-eda.ipynb
+    - file: 05-prep.ipynb
+    - file: 06-feat.ipynb
+    - file: 07-reg.ipynb
+    - file: 08-cla.ipynb
+    - file: 09-ens.ipynb
+    - file: 10-uns.ipynb
+    - file: 11-met.ipynb
+    - file: 12-tun.ipynb
+    - file: 13-int.ipynb
+    - file: 14-nn.ipynb
+    - file: 15-ts.ipynb
+    - file: 16-dep.ipynb
+    - file: 17-casos.ipynb
+    - file: 18-err.ipynb
+    - title: Apéndices
+      children:
+        - file: 19-sk.ipynb
+        - file: 20-pt.ipynb
+    - file: 99-indice.ipynb
+site:
+  title: Aprendizaje automático en Python
+  options:
+    logo_text: Aprendizaje automático en Python
