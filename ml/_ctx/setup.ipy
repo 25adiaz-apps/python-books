@@ -3,7 +3,7 @@ import numpy as np, pandas as pd, matplotlib.pyplot as plt, bp, sklearn
 from bp import B, R, G, K, O
 sklearn.set_config(display='text')   # models are shown as text, the same in the web page and in the PDF
 %matplotlib inline
-%config InlineBackend.figure_formats = ['svg']
+%config InlineBackend.figure_formats = ['retina']   # PNG at double resolution: MyST shows it on the web and in the PDF
 plt.rcParams.update(bp.STYLE)
 pd.set_option('display.width', 90)
 def reset():

@@ -4,7 +4,7 @@ import openseespy.opensees as ops
 from scipy import signal
 from bp import B, R, G, K, O
 %matplotlib inline
-%config InlineBackend.figure_formats = ['svg']
+%config InlineBackend.figure_formats = ['retina']   # PNG at double resolution: MyST shows it on the web and in the PDF
 plt.rcParams.update(bp.STYLE)
 def reset():
     plt.close('all')
